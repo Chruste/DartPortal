@@ -255,7 +255,7 @@
       { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
       { file: 'referee-whistle-blow-long.mp3', duration: 1 },
     ];
-    if (index === parts.length - 1) playLongCrowdCheering();
+    if (index === 0) playLongCrowdCheering();
     if (index >= parts.length) return;
     const part = parts[index];
     const next = () => window.setTimeout(() => playPeriodWhistle(index + 1), 500);
