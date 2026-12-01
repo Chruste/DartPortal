@@ -3,6 +3,13 @@
 
   const APP = window.DARTBALL_APP || {};
   const API = '/cloud-storage.php';
+  const AUDIO_URLS = Object.freeze({
+    'crowd-cheering-long.mp3': 'https://drive.google.com/uc?export=download&id=1sYGF7J2_k_y0R8YeIkn9TaMR5CLaq5R2',
+    'crowd-cheering-short.mp3': 'https://drive.google.com/uc?export=download&id=1F4iUzRNs-U9azc5Pax1C9_dQsQ4wXavm',
+    'referee-whistle-blow-long.mp3': 'https://drive.google.com/uc?export=download&id=1zYvE7xehiK3z8qH7B-85dN6-90sSorQP',
+    'referee-whistle-blow-short.mp3': 'https://drive.google.com/uc?export=download&id=1VxVEe24ga0Uwfw_y1aos-eTVYentJCUi',
+    'soccer-kick.mp3': 'https://drive.google.com/uc?export=download&id=1jz4pAdRm5Dx4uGNpLtspkY8Y1BPb4Bu2',
+  });
   const HALF_MS = 4 * 60 * 1000 + 30 * 1000;
   const MAX_TIME_MS = 99 * 60 * 1000 + 59 * 1000;
   const STORAGE_KEY = 'dartball:local-state';
@@ -213,9 +220,12 @@
       onFailure();
     };
     try {
-      // Resolve from the app's known root path instead of the current document URL.
-      // Relative URLs can point at the wrong directory when the page is routed/re-written.
-      const audio = new Audio(new URL(`/dartball/mp3/${encodeURIComponent(file)}`, window.location.origin).href);
+      const audioUrl = AUDIO_URLS[file];
+      if (!audioUrl) {
+        fail();
+        return;
+      }
+      const audio = new Audio(audioUrl);
       audio.preload = 'auto';
       audio.addEventListener('ended', () => {
         if (completed) return;
