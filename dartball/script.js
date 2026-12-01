@@ -158,7 +158,7 @@
     pendingPeriodWhistle = false;
     try {
       const startAt = audioContext.currentTime + 0.02;
-      const whistleDurations = [0.5, 0.5, 1.5];
+      const whistleDurations = [0.5, 0.5, 1];
       const whistleGap = 0.5;
       const totalDuration = whistleDurations.reduce((total, duration) => total + duration, 0) + whistleGap * (whistleDurations.length - 1);
       const oscillator = audioContext.createOscillator();
