@@ -4,20 +4,20 @@
   const APP = window.DARTBALL_APP || {};
   const API = '/cloud-storage.php';
   const AUDIO_URLS = Object.freeze({
-    'crowd-base-sound-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-1.mp3',
-    'crowd-base-sound-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-2.mp3',
-    'crowd-base-sound-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-3.mp3',
-    'crowd-base-sound-4.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-4.mp3',
-    'crowd-base-sound-5.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-5.mp3',
-    'crowd-base-sound-6.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-6.mp3',
-    'crowd-cheering-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-long.mp3',
-    'crowd-cheering-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-short.mp3',
-    'crowd-cheering-tackle-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-1.mp3',
-    'crowd-cheering-tackle-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-2.mp3',
-    'crowd-cheering-tackle-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-3.mp3',
-    'referee-whistle-blow-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/referee-whistle-blow-long.mp3',
-    'referee-whistle-blow-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/referee-whistle-blow-short.mp3',
-    'soccer-kick.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/soccer-kick.mp3',
+    'crowd-base-sound-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-1.mp3',
+    'crowd-base-sound-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-2.mp3',
+    'crowd-base-sound-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-3.mp3',
+    'crowd-base-sound-4.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-4.mp3',
+    'crowd-base-sound-5.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-5.mp3',
+    'crowd-base-sound-6.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-6.mp3',
+    'crowd-cheering-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-long.mp3',
+    'crowd-cheering-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-short.mp3',
+    'crowd-cheering-tackle-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-1.mp3',
+    'crowd-cheering-tackle-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-2.mp3',
+    'crowd-cheering-tackle-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-3.mp3',
+    'referee-whistle-blow-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/referee-whistle-blow-long.mp3',
+    'referee-whistle-blow-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/referee-whistle-blow-short.mp3',
+    'soccer-kick.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/soccer-kick.mp3',
   });
   const HALF_MS = 4 * 60 * 1000 + 30 * 1000;
   const MAX_TIME_MS = 99 * 60 * 1000 + 59 * 1000;
