@@ -13,6 +13,8 @@
   let state;
   let undoStack = [];
   let timerHandle = null;
+  let audioContext = null;
+  let pendingPeriodWhistle = false;
   let persistQueue = Promise.resolve();
   let savedGames = [];
   let activeSaveId = null;
@@ -128,9 +130,54 @@
     }
   }
 
+  function unlockAudio() {
+    try {
+      if (!audioContext) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioContext = new AudioContextClass();
+      }
+      if (audioContext.state === 'running') {
+        if (pendingPeriodWhistle) playPeriodWhistle();
+        return;
+      }
+      audioContext.resume().then(() => {
+        if (audioContext.state === 'running' && pendingPeriodWhistle) playPeriodWhistle();
+      }).catch(() => { /* audio is optional; the game must continue */ });
+    } catch (_) { /* Web Audio may be unavailable or disabled */ }
+  }
+
+  function playPeriodWhistle() {
+    if (!audioContext || audioContext.state !== 'running') {
+      pendingPeriodWhistle = true;
+      return;
+    }
+    pendingPeriodWhistle = false;
+    try {
+      const startAt = audioContext.currentTime + 0.02;
+      const duration = 1.15;
+      const oscillator = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(3100, startAt);
+      for (let step = 1; step <= 12; step += 1) {
+        oscillator.frequency.setValueAtTime(step % 2 ? 3650 : 3100, startAt + step * 0.085);
+      }
+      volume.gain.setValueAtTime(0.0001, startAt);
+      volume.gain.exponentialRampToValueAtTime(0.18, startAt + 0.035);
+      volume.gain.setValueAtTime(0.18, startAt + duration - 0.18);
+      volume.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      oscillator.connect(volume);
+      volume.connect(audioContext.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + duration + 0.02);
+    } catch (_) { /* sound failure must not interrupt the match */ }
+  }
+
   function endHalf() {
     if (state.status !== 'playing') return;
     state.status = state.half === 1 ? 'half-time' : 'finished';
+    playPeriodWhistle();
     state.awaitingTakeout = false;
     state.timeout = false;
     state.timeRemainingMs = 0;
@@ -676,6 +723,8 @@
   }
 
   function bind() {
+    document.addEventListener('pointerdown', unlockAudio, true);
+    document.addEventListener('keydown', unlockAudio, true);
     buildDartboard();
     $('dartboardSvg').addEventListener('click', event => {
       if (event.target.matches('[data-number]')) return;
@@ -712,6 +761,7 @@
   function recoverExpiredHalf() {
     if (state.status !== 'playing' || state.timeout || secondsLeft() > 0) return false;
     state.status = state.half === 1 ? 'half-time' : 'finished';
+    playPeriodWhistle();
     state.timeout = false;
     state.timeRemainingMs = 0;
     state.halfStartedAt = null;
