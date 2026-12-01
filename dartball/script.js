@@ -155,22 +155,53 @@
     pendingPeriodWhistle = false;
     try {
       const startAt = audioContext.currentTime + 0.02;
-      const duration = 1.15;
+      const whistleDuration = 0.32;
+      const interval = 0.62;
       const oscillator = audioContext.createOscillator();
-      const volume = audioContext.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(3100, startAt);
-      for (let step = 1; step <= 12; step += 1) {
-        oscillator.frequency.setValueAtTime(step % 2 ? 3650 : 3100, startAt + step * 0.085);
+      const overtone = audioContext.createOscillator();
+      const whistleGain = audioContext.createGain();
+      const overtoneGain = audioContext.createGain();
+      const masterGain = audioContext.createGain();
+      oscillator.type = 'triangle';
+      overtone.type = 'sine';
+      oscillator.frequency.setValueAtTime(3300, startAt);
+      overtone.frequency.setValueAtTime(4950, startAt);
+      whistleGain.gain.setValueAtTime(0.0001, startAt);
+      overtoneGain.gain.setValueAtTime(0.0001, startAt);
+      masterGain.gain.setValueAtTime(0.72, startAt);
+
+      for (let whistle = 0; whistle < 3; whistle += 1) {
+        const whistleStart = startAt + whistle * interval;
+        const whistleEnd = whistleStart + whistleDuration;
+        const attackEnd = whistleStart + 0.012;
+        const releaseStart = whistleEnd - 0.035;
+        oscillator.frequency.setValueAtTime(3300, whistleStart);
+        oscillator.frequency.linearRampToValueAtTime(3550, whistleStart + 0.045);
+        oscillator.frequency.setValueAtTime(3550, releaseStart);
+        oscillator.frequency.linearRampToValueAtTime(3300, whistleEnd);
+        overtone.frequency.setValueAtTime(4950, whistleStart);
+        overtone.frequency.linearRampToValueAtTime(5325, whistleStart + 0.045);
+        overtone.frequency.setValueAtTime(5325, releaseStart);
+        overtone.frequency.linearRampToValueAtTime(4950, whistleEnd);
+        whistleGain.gain.setValueAtTime(0.0001, whistleStart);
+        whistleGain.gain.exponentialRampToValueAtTime(0.72, attackEnd);
+        whistleGain.gain.setValueAtTime(0.72, releaseStart);
+        whistleGain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
+        overtoneGain.gain.setValueAtTime(0.0001, whistleStart);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.22, attackEnd);
+        overtoneGain.gain.setValueAtTime(0.22, releaseStart);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
       }
-      volume.gain.setValueAtTime(0.0001, startAt);
-      volume.gain.exponentialRampToValueAtTime(0.18, startAt + 0.035);
-      volume.gain.setValueAtTime(0.18, startAt + duration - 0.18);
-      volume.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-      oscillator.connect(volume);
-      volume.connect(audioContext.destination);
+
+      oscillator.connect(whistleGain);
+      overtone.connect(overtoneGain);
+      whistleGain.connect(masterGain);
+      overtoneGain.connect(masterGain);
+      masterGain.connect(audioContext.destination);
       oscillator.start(startAt);
-      oscillator.stop(startAt + duration + 0.02);
+      overtone.start(startAt);
+      oscillator.stop(startAt + 2 * interval + whistleDuration + 0.02);
+      overtone.stop(startAt + 2 * interval + whistleDuration + 0.02);
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
