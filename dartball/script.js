@@ -155,8 +155,9 @@
     pendingPeriodWhistle = false;
     try {
       const startAt = audioContext.currentTime + 0.02;
-      const whistleDuration = 0.32;
-      const interval = 0.62;
+      const whistleDurations = [1, 1, 2];
+      const whistleGap = 1;
+      const totalDuration = whistleDurations.reduce((total, duration) => total + duration, 0) + whistleGap * (whistleDurations.length - 1);
       const oscillator = audioContext.createOscillator();
       const overtone = audioContext.createOscillator();
       const whistleGain = audioContext.createGain();
@@ -170,8 +171,8 @@
       overtoneGain.gain.setValueAtTime(0.0001, startAt);
       masterGain.gain.setValueAtTime(0.72, startAt);
 
-      for (let whistle = 0; whistle < 3; whistle += 1) {
-        const whistleStart = startAt + whistle * interval;
+      let whistleStart = startAt;
+      for (const whistleDuration of whistleDurations) {
         const whistleEnd = whistleStart + whistleDuration;
         const attackEnd = whistleStart + 0.012;
         const releaseStart = whistleEnd - 0.035;
@@ -191,6 +192,7 @@
         overtoneGain.gain.exponentialRampToValueAtTime(0.22, attackEnd);
         overtoneGain.gain.setValueAtTime(0.22, releaseStart);
         overtoneGain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
+        whistleStart = whistleEnd + whistleGap;
       }
 
       oscillator.connect(whistleGain);
@@ -200,8 +202,8 @@
       masterGain.connect(audioContext.destination);
       oscillator.start(startAt);
       overtone.start(startAt);
-      oscillator.stop(startAt + 2 * interval + whistleDuration + 0.02);
-      overtone.stop(startAt + 2 * interval + whistleDuration + 0.02);
+      oscillator.stop(startAt + totalDuration + 0.02);
+      overtone.stop(startAt + totalDuration + 0.02);
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
