@@ -77,6 +77,7 @@
 .board-outer-bull { fill: #16834f; stroke: #0a0c0e; stroke-width: 2; cursor: pointer; }
 .board-bull { fill: #bd292d; stroke: #080a0c; stroke-width: 2; cursor: pointer; }
 .board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
+.ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 .miss-hit { display: block; width: min(100%, 560px); margin: 8px auto 0; padding: 8px; border: 1px solid #69727e; border-radius: 6px; color: white; background: #353b45; font: inherit; font-weight: 700; cursor: pointer; }
 .undo-button { width: 100%; margin-top: 8px; }

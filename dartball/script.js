@@ -46,7 +46,7 @@
       halfStartTimes: { 1: null, 2: null },
       timeRemainingMs: HALF_MS, timeout: false, lastTakeoutAt: 0,
       scores: { orange: 0, blue: 0 }, activeTeam: TEAM.ORANGE,
-      possession: null, ballField: 'bull', dartInTurn: 0, awaitingTakeout: false,
+      possession: null, ballField: 'bull', ballPosition: 'bull', dartInTurn: 0, awaitingTakeout: false,
       history: [], eventNo: 0,
     };
   }
@@ -57,6 +57,17 @@
     const half = Number(raw.half);
     const team = raw.activeTeam === TEAM.BLUE ? TEAM.BLUE : TEAM.ORANGE;
     const ball = raw.ballField;
+    const normalizedBallField = ball === 'bull' || (Number.isInteger(Number(ball)) && Number(ball) >= 1 && Number(ball) <= 20)
+      ? (ball === 'bull' ? 'bull' : Number(ball))
+      : 'bull';
+    const rawBallPosition = typeof raw.ballPosition === 'string' && /^(?:bull|[sSDT](?:20|1[0-9]|[1-9]))$/.test(raw.ballPosition)
+      ? raw.ballPosition
+      : null;
+    const ballPosition = normalizedBallField === 'bull'
+      ? 'bull'
+      : rawBallPosition && Number(rawBallPosition.slice(1)) === normalizedBallField
+        ? rawBallPosition
+        : `S${normalizedBallField}`;
     return {
       ...base, ...raw,
       half: half === 2 ? 2 : 1,
@@ -72,7 +83,8 @@
       scores: { orange: Math.max(0, Number(raw.scores?.orange) || 0), blue: Math.max(0, Number(raw.scores?.blue) || 0) },
       activeTeam: team,
       possession: raw.possession === TEAM.ORANGE || raw.possession === TEAM.BLUE ? raw.possession : null,
-      ballField: ball === 'bull' || (Number.isInteger(Number(ball)) && Number(ball) >= 1 && Number(ball) <= 20) ? (ball === 'bull' ? 'bull' : Number(ball)) : 'bull',
+      ballField: normalizedBallField,
+      ballPosition,
       dartInTurn: Math.min(3, Math.max(0, Number(raw.dartInTurn) || 0)),
       awaitingTakeout: Boolean(raw.awaitingTakeout),
       history: Array.isArray(raw.history) ? raw.history.filter(item => item && typeof item.text === 'string').slice(-200) : [],
@@ -87,10 +99,11 @@
   }
   function teamName(team) { return team === TEAM.ORANGE ? 'Team Orange' : 'Team Blau'; }
   function fieldName(field) { return field === 'bull' ? 'Mittelkreis' : String(field); }
+  function ballPositionName() { return state.ballPosition === 'bull' ? 'Mittelkreis' : state.ballPosition; }
   function goalName(field) { return `Doppel ${field}`; }
   function possessionText() {
-    if (!state.possession) return `Ball liegt am ${fieldName(state.ballField)}`;
-    return `Ballbesitz ${teamName(state.possession)} auf ${fieldName(state.ballField)}`;
+    if (!state.possession) return `Ball liegt auf ${ballPositionName()}`;
+    return `Ballbesitz ${teamName(state.possession)} auf ${ballPositionName()}`;
   }
   function targetLabel() {
     if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Bull' : fieldName(state.ballField);
@@ -99,7 +112,7 @@
   function targetHitCodes() {
     if (state.possession === state.activeTeam) return [`D${goalFor(state.activeTeam)}`];
     if (state.ballField === 'bull') return ['25', 'Bull'];
-    return [`S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
+    return [`s${state.ballField}`, `S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
   }
   function targetHint() {
     if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Ball aufnehmen: Single Bull oder Bull' : `Ball übernehmen: Single, Double oder Triple ${state.ballField}`;
@@ -107,14 +120,15 @@
   }
 
   function parseHit(raw) {
-    const value = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    const original = String(raw ?? '').trim().replace(/\s+/g, '');
+    const value = original.toUpperCase();
     if (!value || ['MISS', 'M', '0', 'NONE'].includes(value)) return { kind: 'miss', label: 'Fehlwurf' };
     if (['BULL', 'DBULL', 'BULLSEYE', '50'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Bull' };
     if (['25', 'SBULL', 'S25', 'SINGLEBULL'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Single Bull' };
-    const match = value.match(/^([SDT]?)(20|1[0-9]|[1-9])$/);
+    const match = original.match(/^([sSDT]?)(20|1[0-9]|[1-9])$/);
     if (!match) return null;
     const multiplier = match[1] || 'S';
-    return { kind: 'number', field: Number(match[2]), multiplier, label: `${multiplier}${match[2]}` };
+    return { kind: 'number', field: Number(match[2]), multiplier: multiplier.toUpperCase(), label: `${multiplier}${match[2]}` };
   }
 
   function snapshot() {
@@ -315,6 +329,7 @@
     state.dartInTurn = 0;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
     addHistory(state.half === 1 ? 'Halbzeit. Seitenwechsel, es geht am Mittelkreis weiter.' : 'Spielende. Die zweite Halbzeit ist abgelaufen.', 'period');
     setStatus(state.half === 1 ? 'Halbzeit beendet. Nach dem Seitenwechsel die zweite Halbzeit starten.' : 'Spiel beendet.');
     render();
@@ -423,21 +438,23 @@
       if (!state.possession) {
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
+          if (hit.kind === 'number') state.ballPosition = hit.label;
           state.possession = team;
           possessionTaken = true;
           startClockIfNeeded();
-          eventText += ` Ballbesitz ${teamName(team)} auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ballbesitz ${teamName(team)} auf ${ballPositionName()}.`;
         } else {
-          eventText += ` Ball bleibt auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ball bleibt auf ${ballPositionName()}.`;
         }
       } else if (state.possession !== team) {
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
+          if (hit.kind === 'number') state.ballPosition = hit.label;
           state.possession = team;
           possessionTaken = true;
-          eventText += ` ${teamName(team)} erobert den Ball auf ${fieldName(state.ballField)}.`;
+          eventText += ` ${teamName(team)} erobert den Ball auf ${ballPositionName()}.`;
         } else {
-          eventText += ` Ballbesitz bleibt bei ${teamName(state.possession)} auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ballbesitz bleibt bei ${teamName(state.possession)} auf ${ballPositionName()}.`;
         }
       } else {
         const goal = goalFor(team);
@@ -453,6 +470,7 @@
           playCrowdCheering();
           state.possession = null;
           state.ballField = 'bull';
+          state.ballPosition = 'bull';
           setStatus(`${ownGoal ? 'Eigentor' : 'Tor'} für ${teamName(scorer)}! Ball zurück am Mittelkreis.`);
           advanceDart(manualThrow);
           if (state.status === 'ready') startClockIfNeeded();
@@ -461,7 +479,8 @@
           return true;
         }
         state.ballField = hit.kind === 'bull' ? 'bull' : hit.field;
-        eventText += ` Ball liegt jetzt auf ${fieldName(state.ballField)}; ${teamName(team)} bleibt im Ballbesitz.`;
+        state.ballPosition = hit.kind === 'bull' ? 'bull' : hit.label;
+        eventText += ` Ball liegt jetzt auf ${ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
       }
     } else {
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
@@ -473,7 +492,7 @@
     if (state.status === 'ready' && state.possession === team) startClockIfNeeded();
     if (secondsLeft() <= 0 && state.status === 'playing') { endHalf(); return; }
     advanceDart(manualThrow);
-    setStatus(state.possession === team ? `${teamName(team)} ist am Ball.` : state.possession ? `Ballbesitz ${teamName(state.possession)}.` : `Ball liegt auf ${fieldName(state.ballField)}.`);
+    setStatus(state.possession === team ? `${teamName(team)} ist am Ball.` : state.possession ? `Ballbesitz ${teamName(state.possession)}.` : `Ball liegt auf ${ballPositionName()}.`);
     render();
     void persist('throw', { ...eventMeta, sectorResult: eventMeta.sectorResult || normalizedSector });
     return true;
@@ -547,6 +566,7 @@
     state.halfStartedAt = null;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
     state.activeTeam = TEAM.BLUE;
     state.dartInTurn = 0;
     state.awaitingTakeout = false;
@@ -739,9 +759,11 @@
     const detectionId = String(payload.detectionTime || payload.detectionId || '');
     if (detectionId && detectionId === lastScoliaDetection) return;
     if (detectionId) lastScoliaDetection = detectionId;
-    const sector = String(payload.sector || '').trim().toUpperCase();
-    const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(sector);
-    const result = processThrow(isMiss ? 'Miss' : sector, {
+    const sector = String(payload.sector || '').trim();
+    const normalizedSector = sector.toUpperCase();
+    const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(normalizedSector);
+    const hitSector = /^[sSDT](?:20|1[0-9]|[1-9])$/.test(sector) ? sector : normalizedSector;
+    const result = processThrow(isMiss ? 'Miss' : hitSector, {
       eventType: 'throw_detected', source: 'scolia_ws', sectorResult: isMiss ? 'Miss' : sector,
       detectionId, detectedAt: payload.detectionTime || new Date().toISOString(), payload,
     });
@@ -836,7 +858,7 @@
       { radii: [196, 224], multiplier: 'D', label: 'Double', classes: ['board-red', 'board-green'] },
       { radii: [132, 196], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
       { radii: [96, 132], multiplier: 'T', label: 'Triple', classes: ['board-red', 'board-green'] },
-      { radii: [42, 96], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
+      { radii: [42, 96], multiplier: 's', label: 'Single', classes: ['board-black', 'board-cream'] },
     ];
     rings.forEach((ring, index) => addBoardRing(surface, ring, index));
     svg.appendChild(surface);
@@ -858,6 +880,25 @@
       label.textContent = String(field);
       svg.appendChild(label);
     });
+
+    let ballX = 250;
+    let ballY = 250;
+    if (state.ballPosition !== 'bull') {
+      const positionMatch = state.ballPosition.match(/^([sSDT])(20|1[0-9]|[1-9])$/);
+      if (positionMatch) {
+        const fieldIndex = DARTBOARD_ORDER.indexOf(Number(positionMatch[2]));
+        const ringRadius = { D: 210, S: 164, T: 114, s: 69 }[positionMatch[1]];
+        const point = polarPoint(ringRadius, sectorCenterAngle(fieldIndex));
+        ballX = point.x;
+        ballY = point.y;
+      }
+    }
+    const ballMarker = svgElement('text', {
+      x: ballX, y: ballY, class: 'ball-marker', 'text-anchor': 'middle',
+      'dominant-baseline': 'central', role: 'img', 'aria-label': `Fußball auf ${ballPositionName()}`,
+    });
+    ballMarker.textContent = '⚽';
+    svg.appendChild(ballMarker);
   }
 
   function bind() {
@@ -906,6 +947,7 @@
     state.dartInTurn = 0;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
     addHistory(state.half === 1 ? 'Halbzeit lief während der Abwesenheit ab. Seitenwechsel erforderlich.' : 'Spielende: Die zweite Halbzeit lief während der Abwesenheit ab.', 'period');
     return true;
   }
