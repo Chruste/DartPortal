@@ -3,6 +3,22 @@
 
   const APP = window.DARTBALL_APP || {};
   const API = '/cloud-storage.php';
+  const AUDIO_URLS = Object.freeze({
+    'crowd-base-sound-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-1.mp3',
+    'crowd-base-sound-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-2.mp3',
+    'crowd-base-sound-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-3.mp3',
+    'crowd-base-sound-4.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-4.mp3',
+    'crowd-base-sound-5.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-5.mp3',
+    'crowd-base-sound-6.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-base-sound-6.mp3',
+    'crowd-cheering-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-long.mp3',
+    'crowd-cheering-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-short.mp3',
+    'crowd-cheering-tackle-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-1.mp3',
+    'crowd-cheering-tackle-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-2.mp3',
+    'crowd-cheering-tackle-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/crowd-cheering-tackle-3.mp3',
+    'referee-whistle-blow-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/referee-whistle-blow-long.mp3',
+    'referee-whistle-blow-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/referee-whistle-blow-short.mp3',
+    'soccer-kick.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/main/dartball/mp3/soccer-kick.mp3',
+  });
   const HALF_MS = 4 * 60 * 1000 + 30 * 1000;
   const MAX_TIME_MS = 99 * 60 * 1000 + 59 * 1000;
   const STORAGE_KEY = 'dartball:local-state';
@@ -13,6 +29,9 @@
   let state;
   let undoStack = [];
   let timerHandle = null;
+  let audioContext = null;
+  let pendingPeriodWhistle = false;
+  let pendingGoalWhistle = false;
   let persistQueue = Promise.resolve();
   let savedGames = [];
   let activeSaveId = null;
@@ -27,7 +46,7 @@
       halfStartTimes: { 1: null, 2: null },
       timeRemainingMs: HALF_MS, timeout: false, lastTakeoutAt: 0,
       scores: { orange: 0, blue: 0 }, activeTeam: TEAM.ORANGE,
-      possession: null, ballField: 'bull', dartInTurn: 0, awaitingTakeout: false,
+      possession: null, ballField: 'bull', ballPosition: 'bull', ballCoordinates: null, dartInTurn: 0, awaitingTakeout: false,
       history: [], eventNo: 0,
     };
   }
@@ -38,6 +57,21 @@
     const half = Number(raw.half);
     const team = raw.activeTeam === TEAM.BLUE ? TEAM.BLUE : TEAM.ORANGE;
     const ball = raw.ballField;
+    const normalizedBallField = ball === 'bull' || (Number.isInteger(Number(ball)) && Number(ball) >= 1 && Number(ball) <= 20)
+      ? (ball === 'bull' ? 'bull' : Number(ball))
+      : 'bull';
+    const rawBallPosition = typeof raw.ballPosition === 'string' && /^(?:bull|25|[sSDT](?:20|1[0-9]|[1-9]))$/.test(raw.ballPosition)
+      ? raw.ballPosition
+      : null;
+    const ballPosition = normalizedBallField === 'bull'
+      ? (rawBallPosition === '25' ? '25' : 'bull')
+      : rawBallPosition && Number(rawBallPosition.slice(1)) === normalizedBallField
+        ? rawBallPosition
+        : `S${normalizedBallField}`;
+    const coordinates = Array.isArray(raw.ballCoordinates) && raw.ballCoordinates.length >= 2
+      && raw.ballCoordinates.slice(0, 2).every(value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 250)
+      ? raw.ballCoordinates.slice(0, 2).map(Number)
+      : null;
     return {
       ...base, ...raw,
       half: half === 2 ? 2 : 1,
@@ -53,7 +87,9 @@
       scores: { orange: Math.max(0, Number(raw.scores?.orange) || 0), blue: Math.max(0, Number(raw.scores?.blue) || 0) },
       activeTeam: team,
       possession: raw.possession === TEAM.ORANGE || raw.possession === TEAM.BLUE ? raw.possession : null,
-      ballField: ball === 'bull' || (Number.isInteger(Number(ball)) && Number(ball) >= 1 && Number(ball) <= 20) ? (ball === 'bull' ? 'bull' : Number(ball)) : 'bull',
+      ballField: normalizedBallField,
+      ballPosition,
+      ballCoordinates: coordinates,
       dartInTurn: Math.min(3, Math.max(0, Number(raw.dartInTurn) || 0)),
       awaitingTakeout: Boolean(raw.awaitingTakeout),
       history: Array.isArray(raw.history) ? raw.history.filter(item => item && typeof item.text === 'string').slice(-200) : [],
@@ -68,10 +104,11 @@
   }
   function teamName(team) { return team === TEAM.ORANGE ? 'Team Orange' : 'Team Blau'; }
   function fieldName(field) { return field === 'bull' ? 'Mittelkreis' : String(field); }
+  function ballPositionName() { return state.ballPosition === '25' ? '25 (Single Bull)' : state.ballPosition === 'bull' ? 'Bull (50)' : state.ballPosition; }
   function goalName(field) { return `Doppel ${field}`; }
   function possessionText() {
-    if (!state.possession) return `Ball liegt am ${fieldName(state.ballField)}`;
-    return `Ballbesitz ${teamName(state.possession)} auf ${fieldName(state.ballField)}`;
+    if (!state.possession) return `Ball liegt auf ${ballPositionName()}`;
+    return `Ballbesitz ${teamName(state.possession)} auf ${ballPositionName()}`;
   }
   function targetLabel() {
     if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Bull' : fieldName(state.ballField);
@@ -80,7 +117,7 @@
   function targetHitCodes() {
     if (state.possession === state.activeTeam) return [`D${goalFor(state.activeTeam)}`];
     if (state.ballField === 'bull') return ['25', 'Bull'];
-    return [`S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
+    return [`s${state.ballField}`, `S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
   }
   function targetHint() {
     if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Ball aufnehmen: Single Bull oder Bull' : `Ball übernehmen: Single, Double oder Triple ${state.ballField}`;
@@ -88,14 +125,15 @@
   }
 
   function parseHit(raw) {
-    const value = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    const original = String(raw ?? '').trim().replace(/\s+/g, '');
+    const value = original.toUpperCase();
     if (!value || ['MISS', 'M', '0', 'NONE'].includes(value)) return { kind: 'miss', label: 'Fehlwurf' };
-    if (['BULL', 'DBULL', 'BULLSEYE', '50'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Bull' };
-    if (['25', 'SBULL', 'S25', 'SINGLEBULL'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Single Bull' };
-    const match = value.match(/^([SDT]?)(20|1[0-9]|[1-9])$/);
+    if (['BULL', 'DBULL', 'BULLSEYE', '50'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Bull', position: 'Bull' };
+    if (['25', 'SBULL', 'S25', 'SINGLEBULL'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Single Bull', position: '25' };
+    const match = original.match(/^([sSDT]?)(20|1[0-9]|[1-9])$/);
     if (!match) return null;
     const multiplier = match[1] || 'S';
-    return { kind: 'number', field: Number(match[2]), multiplier, label: `${multiplier}${match[2]}` };
+    return { kind: 'number', field: Number(match[2]), multiplier: multiplier.toUpperCase(), label: `${multiplier}${match[2]}` };
   }
 
   function snapshot() {
@@ -128,9 +166,167 @@
     }
   }
 
+  function unlockAudio() {
+    try {
+      if (!audioContext) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioContext = new AudioContextClass();
+      }
+      if (audioContext.state === 'running') {
+        if (pendingPeriodWhistle) playGeneratedWhistle([0.5, 0.5, 1], 'period');
+        if (pendingGoalWhistle) playGeneratedWhistle([0.5], 'goal');
+        return;
+      }
+      audioContext.resume().then(() => {
+        if (audioContext.state === 'running' && pendingPeriodWhistle) playGeneratedWhistle([0.5, 0.5, 1], 'period');
+        if (audioContext.state === 'running' && pendingGoalWhistle) playGeneratedWhistle([0.5], 'goal');
+      }).catch(() => { /* audio is optional; the game must continue */ });
+    } catch (_) { /* Web Audio may be unavailable or disabled */ }
+  }
+
+  function playGeneratedWhistle(durations, type) {
+    if (!audioContext || audioContext.state !== 'running') {
+      if (type === 'period') pendingPeriodWhistle = true;
+      else pendingGoalWhistle = true;
+      return;
+    }
+    if (type === 'period') pendingPeriodWhistle = false;
+    else pendingGoalWhistle = false;
+    try {
+      const startAt = audioContext.currentTime + 0.02;
+      const whistleGap = 0.5;
+      const totalDuration = durations.reduce((total, duration) => total + duration, 0) + whistleGap * (durations.length - 1);
+      const masterGain = audioContext.createGain();
+      const voices = [
+        { frequency: 4000, volume: 0.72 },
+        { frequency: 3500, volume: 0.24 },
+        { frequency: 3000, volume: 0.18 },
+      ].map(({ frequency, volume }) => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        oscillator.connect(gain);
+        gain.connect(masterGain);
+        return { oscillator, gain, volume };
+      });
+      masterGain.gain.setValueAtTime(0.72, startAt);
+      masterGain.connect(audioContext.destination);
+
+      let whistleStart = startAt;
+      for (const duration of durations) {
+        const whistleEnd = whistleStart + duration;
+        const attackEnd = whistleStart + 0.012;
+        const releaseStart = whistleEnd - 0.035;
+        for (const { gain, volume } of voices) {
+          gain.gain.setValueAtTime(0.0001, whistleStart);
+          gain.gain.exponentialRampToValueAtTime(volume, attackEnd);
+          for (let pulseAt = whistleStart + 0.045; pulseAt < releaseStart; pulseAt += 1 / 22) {
+            gain.gain.setValueAtTime(volume * 0.22, pulseAt);
+            gain.gain.linearRampToValueAtTime(volume, pulseAt + 0.018);
+          }
+          gain.gain.setValueAtTime(volume, releaseStart);
+          gain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
+        }
+        whistleStart = whistleEnd + whistleGap;
+      }
+
+      for (const { oscillator } of voices) {
+        oscillator.start(startAt);
+        oscillator.stop(startAt + totalDuration + 0.02);
+      }
+    } catch (_) { /* sound failure must not interrupt the match */ }
+  }
+
+  function playMp3(file, onFailure, onEnded = () => {}) {
+    let completed = false;
+    const fail = () => {
+      if (completed) return;
+      completed = true;
+      onFailure();
+    };
+    try {
+      const audioUrl = AUDIO_URLS[file];
+      if (!audioUrl) {
+        fail();
+        return;
+      }
+      const audio = new Audio(audioUrl);
+      audio.preload = 'auto';
+      audio.addEventListener('ended', () => {
+        if (completed) return;
+        completed = true;
+        onEnded();
+      }, { once: true });
+      audio.addEventListener('error', fail, { once: true });
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(fail);
+    } catch (_) {
+      fail();
+    }
+  }
+
+  function playPeriodWhistle(index = 0) {
+    const parts = [
+      { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
+      { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
+      { file: 'referee-whistle-blow-long.mp3', duration: 1 },
+    ];
+    if (index === 0) playLongCrowdCheering();
+    if (index >= parts.length) return;
+    const part = parts[index];
+    const next = () => window.setTimeout(() => playPeriodWhistle(index + 1), 500);
+    playMp3(part.file, () => {
+      playGeneratedWhistle([part.duration], 'period');
+      next();
+    }, next);
+  }
+
+  function playGoalWhistle() {
+    playMp3('referee-whistle-blow-short.mp3', () => playGeneratedWhistle([0.5], 'goal'));
+  }
+
+  function playKickSound() {
+    playMp3('soccer-kick.mp3', () => {});
+  }
+
+  function playRandomTackleSound() {
+    const tackleSounds = [
+      'crowd-cheering-tackle-1.mp3',
+      'crowd-cheering-tackle-2.mp3',
+      'crowd-cheering-tackle-3.mp3',
+    ];
+    const selectedSound = tackleSounds[Math.floor(Math.random() * tackleSounds.length)];
+    playMp3(selectedSound, () => {});
+  }
+
+  function playRandomBaseCrowdSound() {
+    const baseSounds = [
+      'crowd-base-sound-1.mp3',
+      'crowd-base-sound-2.mp3',
+      'crowd-base-sound-3.mp3',
+      'crowd-base-sound-4.mp3',
+      'crowd-base-sound-5.mp3',
+      'crowd-base-sound-6.mp3',
+    ];
+    const selectedSound = baseSounds[Math.floor(Math.random() * baseSounds.length)];
+    playMp3(selectedSound, () => {});
+  }
+
+  function playCrowdCheering() {
+    playMp3('crowd-cheering-short.mp3', () => {});
+  }
+
+  function playLongCrowdCheering() {
+    playMp3('crowd-cheering-long.mp3', () => {});
+  }
+
   function endHalf() {
     if (state.status !== 'playing') return;
     state.status = state.half === 1 ? 'half-time' : 'finished';
+    playPeriodWhistle();
     state.awaitingTakeout = false;
     state.timeout = false;
     state.timeRemainingMs = 0;
@@ -138,6 +334,8 @@
     state.dartInTurn = 0;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     addHistory(state.half === 1 ? 'Halbzeit. Seitenwechsel, es geht am Mittelkreis weiter.' : 'Spielende. Die zweite Halbzeit ist abgelaufen.', 'period');
     setStatus(state.half === 1 ? 'Halbzeit beendet. Nach dem Seitenwechsel die zweite Halbzeit starten.' : 'Spiel beendet.');
     render();
@@ -149,8 +347,13 @@
     const remaining = secondsLeft();
     const minutes = Math.floor(remaining / 60).toString().padStart(2, '0');
     const seconds = (remaining % 60).toString().padStart(2, '0');
-    $('clock').textContent = `${minutes}:${seconds}`;
-    $('clock').classList.toggle('clock-expired', state.status === 'finished');
+    const clock = $('clock');
+    clock.textContent = `${minutes}:${seconds}`;
+    clock.classList.toggle('clock-expired', state.status === 'finished');
+    const warning = state.status === 'playing' && remaining <= 30;
+    clock.classList.toggle('clock-warning', warning);
+    if (warning) clock.style.setProperty('--clock-blink-duration', `${Math.max(0.18, remaining / 30 * 1.2)}s`);
+    else clock.style.removeProperty('--clock-blink-duration');
   }
 
   function render() {
@@ -238,25 +441,36 @@
     const manualThrow = eventMeta.source !== 'scolia_ws';
     const normalizedSector = hit.kind === 'miss' ? 'Miss' : hit.label;
     const dart = state.dartInTurn + 1;
+    const isFirstDartOfHalf = state.status === 'ready' && state.dartInTurn === 0;
+    const previousBallField = state.ballField;
     let eventText = `${teamName(team)} · Dart ${dart}: ${hit.label}.`;
 
+    let possessionTaken = false;
     if (hit.kind !== 'miss') {
       if (!state.possession) {
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
+          if (hit.kind === 'number') state.ballPosition = hit.label;
+          if (hit.kind === 'bull') state.ballPosition = hit.position === '25' ? '25' : 'bull';
+          state.ballCoordinates = eventMeta.coordinates || null;
           state.possession = team;
+          possessionTaken = true;
           startClockIfNeeded();
-          eventText += ` Ballbesitz ${teamName(team)} auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ballbesitz ${teamName(team)} auf ${ballPositionName()}.`;
         } else {
-          eventText += ` Ball bleibt auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ball bleibt auf ${ballPositionName()}.`;
         }
       } else if (state.possession !== team) {
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
+          if (hit.kind === 'number') state.ballPosition = hit.label;
+          if (hit.kind === 'bull') state.ballPosition = hit.position === '25' ? '25' : 'bull';
+          state.ballCoordinates = eventMeta.coordinates || null;
           state.possession = team;
-          eventText += ` ${teamName(team)} erobert den Ball auf ${fieldName(state.ballField)}.`;
+          possessionTaken = true;
+          eventText += ` ${teamName(team)} erobert den Ball auf ${ballPositionName()}.`;
         } else {
-          eventText += ` Ballbesitz bleibt bei ${teamName(state.possession)} auf ${fieldName(state.ballField)}.`;
+          eventText += ` Ballbesitz bleibt bei ${teamName(state.possession)} auf ${ballPositionName()}.`;
         }
       } else {
         const goal = goalFor(team);
@@ -267,8 +481,13 @@
           state.scores[scorer] += 1;
           eventText += ` ${ownGoal ? 'Eigentor!' : 'TOR!'} Punkt für ${teamName(scorer)}.`;
           addHistory(eventText, 'goal', scorer);
+          playKickSound();
+          playGoalWhistle();
+          playCrowdCheering();
           state.possession = null;
           state.ballField = 'bull';
+          state.ballPosition = 'bull';
+          state.ballCoordinates = null;
           setStatus(`${ownGoal ? 'Eigentor' : 'Tor'} für ${teamName(scorer)}! Ball zurück am Mittelkreis.`);
           advanceDart(manualThrow);
           if (state.status === 'ready') startClockIfNeeded();
@@ -277,17 +496,22 @@
           return true;
         }
         state.ballField = hit.kind === 'bull' ? 'bull' : hit.field;
-        eventText += ` Ball liegt jetzt auf ${fieldName(state.ballField)}; ${teamName(team)} bleibt im Ballbesitz.`;
+        state.ballPosition = hit.kind === 'bull' ? (hit.position === '25' ? '25' : 'bull') : hit.label;
+        state.ballCoordinates = eventMeta.coordinates || null;
+        eventText += ` Ball liegt jetzt auf ${hit.kind === 'bull' && hit.position === '25' ? '25 (Single Bull)' : ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
       }
     } else {
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
     }
 
+    if (isFirstDartOfHalf) playRandomBaseCrowdSound();
+    if (possessionTaken) playRandomTackleSound();
+    if (state.ballField !== previousBallField) playKickSound();
     addHistory(eventText);
     if (state.status === 'ready' && state.possession === team) startClockIfNeeded();
     if (secondsLeft() <= 0 && state.status === 'playing') { endHalf(); return; }
     advanceDart(manualThrow);
-    setStatus(state.possession === team ? `${teamName(team)} ist am Ball.` : state.possession ? `Ballbesitz ${teamName(state.possession)}.` : `Ball liegt auf ${fieldName(state.ballField)}.`);
+    setStatus(state.possession === team ? `${teamName(team)} ist am Ball.` : state.possession ? `Ballbesitz ${teamName(state.possession)}.` : `Ball liegt auf ${ballPositionName()}.`);
     render();
     void persist('throw', { ...eventMeta, sectorResult: eventMeta.sectorResult || normalizedSector });
     return true;
@@ -302,6 +526,7 @@
     state.dartInTurn = 0;
     state.activeTeam = state.activeTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
     addHistory(`Rundenwechsel: ${teamName(state.activeTeam)} wirft.`);
+    playRandomBaseCrowdSound();
   }
 
   function advanceDart(manualThrow = false) {
@@ -328,9 +553,7 @@
       state.awaitingTakeout = false;
       state.lastTakeoutEventKey = eventKey;
       addHistory(`${teamName(finishedTeam)} hat die Pfeile aufgenommen.`);
-      state.activeTeam = state.activeTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
-      addHistory(`Rundenwechsel: ${teamName(state.activeTeam)} wirft.`);
-      state.dartInTurn = 0;
+      switchTeamAfterTurn();
       setStatus(`Rundenwechsel: ${teamName(state.activeTeam)} ist am Zug.`);
       render();
       void persist('scolia_takeout_finished', { source: 'scolia_ws', payload: { finishedTeam, missingDarts: 0 } });
@@ -362,6 +585,8 @@
     state.halfStartedAt = null;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     state.activeTeam = TEAM.BLUE;
     state.dartInTurn = 0;
     state.awaitingTakeout = false;
@@ -554,11 +779,17 @@
     const detectionId = String(payload.detectionTime || payload.detectionId || '');
     if (detectionId && detectionId === lastScoliaDetection) return;
     if (detectionId) lastScoliaDetection = detectionId;
-    const sector = String(payload.sector || '').trim().toUpperCase();
-    const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(sector);
-    const result = processThrow(isMiss ? 'Miss' : sector, {
+    const sector = String(payload.sector || '').trim();
+    const normalizedSector = sector.toUpperCase();
+    const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(normalizedSector);
+    const hitSector = /^[sSDT](?:20|1[0-9]|[1-9])$/.test(sector) ? sector : normalizedSector;
+    const coordinates = Array.isArray(payload.coordinates) && payload.coordinates.length >= 2
+      && payload.coordinates.slice(0, 2).every(value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 250)
+      ? payload.coordinates.slice(0, 2).map(Number)
+      : null;
+    const result = processThrow(isMiss ? 'Miss' : hitSector, {
       eventType: 'throw_detected', source: 'scolia_ws', sectorResult: isMiss ? 'Miss' : sector,
-      detectionId, detectedAt: payload.detectionTime || new Date().toISOString(), payload,
+      detectionId, detectedAt: payload.detectionTime || new Date().toISOString(), payload, coordinates,
     });
     if (result === false && !archived) setStatus(`Scolia-Wurf ignoriert (Spiel pausiert oder ungültiges Feld): ${sector || 'Miss'}`, true);
   }
@@ -598,6 +829,20 @@
     return { x: 250 + radius * Math.sin(angle), y: 250 - radius * Math.cos(angle) };
   }
   function sectorCenterAngle(index) { return index * 18; }
+
+  function virtualRadiusFromScolia(mmRadius) {
+    const radiusMap = [
+      [0, 0], [6.35, 18], [15.9, 42], [99, 96],
+      [107, 132], [162, 196], [170, 224],
+    ];
+    const radius = Math.max(0, Math.min(170, mmRadius));
+    for (let index = 1; index < radiusMap.length; index += 1) {
+      const [toMm, toSvg] = radiusMap[index];
+      const [fromMm, fromSvg] = radiusMap[index - 1];
+      if (radius <= toMm) return fromSvg + ((radius - fromMm) / (toMm - fromMm)) * (toSvg - fromSvg);
+    }
+    return 224;
+  }
 
   function sectorPath(innerRadius, outerRadius, startAngle, endAngle) {
     const outerStart = polarPoint(outerRadius, startAngle);
@@ -651,7 +896,7 @@
       { radii: [196, 224], multiplier: 'D', label: 'Double', classes: ['board-red', 'board-green'] },
       { radii: [132, 196], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
       { radii: [96, 132], multiplier: 'T', label: 'Triple', classes: ['board-red', 'board-green'] },
-      { radii: [42, 96], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
+      { radii: [42, 96], multiplier: 's', label: 'Single', classes: ['board-black', 'board-cream'] },
     ];
     rings.forEach((ring, index) => addBoardRing(surface, ring, index));
     svg.appendChild(surface);
@@ -673,9 +918,51 @@
       label.textContent = String(field);
       svg.appendChild(label);
     });
+
+    let ballX = 250;
+    let ballY = 250;
+    if (state.ballCoordinates) {
+      const [x, y] = state.ballCoordinates;
+      const physicalRadius = Math.hypot(x, y);
+      if (physicalRadius > 0) {
+        let virtualRadius = virtualRadiusFromScolia(physicalRadius);
+        const positionMatch = state.ballPosition.match(/^([sSDT])(20|1[0-9]|[1-9])$/);
+        const ringBounds = positionMatch ? {
+          D: [196, 224], S: [132, 196], T: [96, 132], s: [42, 96],
+        }[positionMatch[1]] : state.ballPosition === '25' ? [18, 42] : state.ballPosition === 'bull' ? [0, 18] : null;
+        if (ringBounds) {
+          const [innerRadius, outerRadius] = ringBounds;
+          const markerMargin = Math.min(4, (outerRadius - innerRadius) / 4);
+          virtualRadius = Math.max(innerRadius + markerMargin, Math.min(outerRadius - markerMargin, virtualRadius));
+        }
+        ballX = 250 + (x / physicalRadius) * virtualRadius;
+        ballY = 250 - (y / physicalRadius) * virtualRadius;
+      }
+    } else if (state.ballPosition === '25') {
+      const point = polarPoint(30, sectorCenterAngle(DARTBOARD_ORDER.indexOf(3)));
+      ballX = point.x;
+      ballY = point.y;
+    } else if (state.ballPosition !== 'bull') {
+      const positionMatch = state.ballPosition.match(/^([sSDT])(20|1[0-9]|[1-9])$/);
+      if (positionMatch) {
+        const fieldIndex = DARTBOARD_ORDER.indexOf(Number(positionMatch[2]));
+        const ringRadius = { D: 210, S: 164, T: 114, s: 69 }[positionMatch[1]];
+        const point = polarPoint(ringRadius, sectorCenterAngle(fieldIndex));
+        ballX = point.x;
+        ballY = point.y;
+      }
+    }
+    const ballMarker = svgElement('text', {
+      x: ballX, y: ballY, class: 'ball-marker', 'text-anchor': 'middle',
+      'dominant-baseline': 'central', role: 'img', 'aria-label': `Fußball auf ${ballPositionName()}`,
+    });
+    ballMarker.textContent = '⚽';
+    svg.appendChild(ballMarker);
   }
 
   function bind() {
+    document.addEventListener('pointerdown', unlockAudio, true);
+    document.addEventListener('keydown', unlockAudio, true);
     buildDartboard();
     $('dartboardSvg').addEventListener('click', event => {
       if (event.target.matches('[data-number]')) return;
@@ -712,12 +999,15 @@
   function recoverExpiredHalf() {
     if (state.status !== 'playing' || state.timeout || secondsLeft() > 0) return false;
     state.status = state.half === 1 ? 'half-time' : 'finished';
+    playPeriodWhistle();
     state.timeout = false;
     state.timeRemainingMs = 0;
     state.halfStartedAt = null;
     state.dartInTurn = 0;
     state.possession = null;
     state.ballField = 'bull';
+    state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     addHistory(state.half === 1 ? 'Halbzeit lief während der Abwesenheit ab. Seitenwechsel erforderlich.' : 'Spielende: Die zweite Halbzeit lief während der Abwesenheit ab.', 'period');
     return true;
   }

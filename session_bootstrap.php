@@ -5,7 +5,7 @@ declare(strict_types=1);
 function portal_latest_deploy_mtime(string $rootDir): int
 {
     $latestMtime = 0;
-    $allowedExtensions = ['php', 'js', 'css', 'json', 'ico', 'png', 'jpg', 'jpeg', 'webp', 'svg'];
+    $allowedExtensions = ['php', 'js', 'css', 'json', 'ico', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'mp3'];
 
     $directory = new RecursiveDirectoryIterator($rootDir, FilesystemIterator::SKIP_DOTS);
     $filtered = new RecursiveCallbackFilterIterator(
