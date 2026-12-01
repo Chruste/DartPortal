@@ -150,17 +150,18 @@
     } catch (_) { /* Web Audio may be unavailable or disabled */ }
   }
 
-  function playPeriodWhistle() {
+  function playWhistle(durations, type) {
     if (!audioContext || audioContext.state !== 'running') {
-      pendingPeriodWhistle = true;
+      if (type === 'period') pendingPeriodWhistle = true;
+      else pendingGoalWhistle = true;
       return;
     }
-    pendingPeriodWhistle = false;
+    if (type === 'period') pendingPeriodWhistle = false;
+    else pendingGoalWhistle = false;
     try {
       const startAt = audioContext.currentTime + 0.02;
-      const whistleDurations = [0.5, 0.5, 1];
       const whistleGap = 0.5;
-      const totalDuration = whistleDurations.reduce((total, duration) => total + duration, 0) + whistleGap * (whistleDurations.length - 1);
+      const totalDuration = durations.reduce((total, duration) => total + duration, 0) + whistleGap * (durations.length - 1);
       const oscillator = audioContext.createOscillator();
       const overtone = audioContext.createOscillator();
       const whistleGain = audioContext.createGain();
@@ -168,25 +169,23 @@
       const masterGain = audioContext.createGain();
       oscillator.type = 'triangle';
       overtone.type = 'sine';
-      oscillator.frequency.setValueAtTime(3300, startAt);
-      overtone.frequency.setValueAtTime(4950, startAt);
       whistleGain.gain.setValueAtTime(0.0001, startAt);
       overtoneGain.gain.setValueAtTime(0.0001, startAt);
       masterGain.gain.setValueAtTime(0.72, startAt);
 
       let whistleStart = startAt;
-      for (const whistleDuration of whistleDurations) {
-        const whistleEnd = whistleStart + whistleDuration;
+      for (const duration of durations) {
+        const whistleEnd = whistleStart + duration;
         const attackEnd = whistleStart + 0.012;
         const releaseStart = whistleEnd - 0.035;
-        oscillator.frequency.setValueAtTime(3300, whistleStart);
-        oscillator.frequency.linearRampToValueAtTime(3550, whistleStart + 0.045);
-        oscillator.frequency.setValueAtTime(3550, releaseStart);
-        oscillator.frequency.linearRampToValueAtTime(3300, whistleEnd);
-        overtone.frequency.setValueAtTime(4950, whistleStart);
-        overtone.frequency.linearRampToValueAtTime(5325, whistleStart + 0.045);
-        overtone.frequency.setValueAtTime(5325, releaseStart);
-        overtone.frequency.linearRampToValueAtTime(4950, whistleEnd);
+        oscillator.frequency.setValueAtTime(1800, whistleStart);
+        oscillator.frequency.linearRampToValueAtTime(2050, whistleStart + 0.045);
+        oscillator.frequency.setValueAtTime(2050, releaseStart);
+        oscillator.frequency.linearRampToValueAtTime(1800, whistleEnd);
+        overtone.frequency.setValueAtTime(2700, whistleStart);
+        overtone.frequency.linearRampToValueAtTime(3075, whistleStart + 0.045);
+        overtone.frequency.setValueAtTime(3075, releaseStart);
+        overtone.frequency.linearRampToValueAtTime(2700, whistleEnd);
         whistleGain.gain.setValueAtTime(0.0001, whistleStart);
         whistleGain.gain.exponentialRampToValueAtTime(0.72, attackEnd);
         whistleGain.gain.setValueAtTime(0.72, releaseStart);
@@ -210,50 +209,8 @@
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
-  function playGoalWhistle() {
-    if (!audioContext || audioContext.state !== 'running') {
-      pendingGoalWhistle = true;
-      return;
-    }
-    pendingGoalWhistle = false;
-    try {
-      const startAt = audioContext.currentTime + 0.02;
-      const duration = 0.5;
-      const oscillator = audioContext.createOscillator();
-      const overtone = audioContext.createOscillator();
-      const whistleGain = audioContext.createGain();
-      const overtoneGain = audioContext.createGain();
-      const masterGain = audioContext.createGain();
-      oscillator.type = 'triangle';
-      overtone.type = 'sine';
-      oscillator.frequency.setValueAtTime(3300, startAt);
-      oscillator.frequency.linearRampToValueAtTime(3550, startAt + 0.045);
-      oscillator.frequency.setValueAtTime(3550, startAt + duration - 0.035);
-      oscillator.frequency.linearRampToValueAtTime(3300, startAt + duration);
-      overtone.frequency.setValueAtTime(4950, startAt);
-      overtone.frequency.linearRampToValueAtTime(5325, startAt + 0.045);
-      overtone.frequency.setValueAtTime(5325, startAt + duration - 0.035);
-      overtone.frequency.linearRampToValueAtTime(4950, startAt + duration);
-      whistleGain.gain.setValueAtTime(0.0001, startAt);
-      whistleGain.gain.exponentialRampToValueAtTime(0.72, startAt + 0.012);
-      whistleGain.gain.setValueAtTime(0.72, startAt + duration - 0.035);
-      whistleGain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-      overtoneGain.gain.setValueAtTime(0.0001, startAt);
-      overtoneGain.gain.exponentialRampToValueAtTime(0.22, startAt + 0.012);
-      overtoneGain.gain.setValueAtTime(0.22, startAt + duration - 0.035);
-      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-      masterGain.gain.setValueAtTime(0.72, startAt);
-      oscillator.connect(whistleGain);
-      overtone.connect(overtoneGain);
-      whistleGain.connect(masterGain);
-      overtoneGain.connect(masterGain);
-      masterGain.connect(audioContext.destination);
-      oscillator.start(startAt);
-      overtone.start(startAt);
-      oscillator.stop(startAt + duration + 0.02);
-      overtone.stop(startAt + duration + 0.02);
-    } catch (_) { /* sound failure must not interrupt the match */ }
-  }
+  function playPeriodWhistle() { playWhistle([0.5, 0.5, 1], 'period'); }
+  function playGoalWhistle() { playWhistle([0.5], 'goal'); }
 
   function endHalf() {
     if (state.status !== 'playing') return;
