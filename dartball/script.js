@@ -162,50 +162,46 @@
       const startAt = audioContext.currentTime + 0.02;
       const whistleGap = 0.5;
       const totalDuration = durations.reduce((total, duration) => total + duration, 0) + whistleGap * (durations.length - 1);
-      const oscillator = audioContext.createOscillator();
-      const overtone = audioContext.createOscillator();
-      const whistleGain = audioContext.createGain();
-      const overtoneGain = audioContext.createGain();
       const masterGain = audioContext.createGain();
-      oscillator.type = 'triangle';
-      overtone.type = 'sine';
-      whistleGain.gain.setValueAtTime(0.0001, startAt);
-      overtoneGain.gain.setValueAtTime(0.0001, startAt);
+      const voices = [
+        { frequency: 4000, volume: 0.72 },
+        { frequency: 3500, volume: 0.24 },
+        { frequency: 3000, volume: 0.18 },
+      ].map(({ frequency, volume }) => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        oscillator.connect(gain);
+        gain.connect(masterGain);
+        return { oscillator, gain, volume };
+      });
       masterGain.gain.setValueAtTime(0.72, startAt);
+      masterGain.connect(audioContext.destination);
 
       let whistleStart = startAt;
       for (const duration of durations) {
         const whistleEnd = whistleStart + duration;
         const attackEnd = whistleStart + 0.012;
         const releaseStart = whistleEnd - 0.035;
-        oscillator.frequency.setValueAtTime(2550, whistleStart);
-        oscillator.frequency.linearRampToValueAtTime(2800, whistleStart + 0.045);
-        oscillator.frequency.setValueAtTime(2800, releaseStart);
-        oscillator.frequency.linearRampToValueAtTime(2550, whistleEnd);
-        overtone.frequency.setValueAtTime(3825, whistleStart);
-        overtone.frequency.linearRampToValueAtTime(4200, whistleStart + 0.045);
-        overtone.frequency.setValueAtTime(4200, releaseStart);
-        overtone.frequency.linearRampToValueAtTime(3825, whistleEnd);
-        whistleGain.gain.setValueAtTime(0.0001, whistleStart);
-        whistleGain.gain.exponentialRampToValueAtTime(0.72, attackEnd);
-        whistleGain.gain.setValueAtTime(0.72, releaseStart);
-        whistleGain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
-        overtoneGain.gain.setValueAtTime(0.0001, whistleStart);
-        overtoneGain.gain.exponentialRampToValueAtTime(0.22, attackEnd);
-        overtoneGain.gain.setValueAtTime(0.22, releaseStart);
-        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
+        for (const { gain, volume } of voices) {
+          gain.gain.setValueAtTime(0.0001, whistleStart);
+          gain.gain.exponentialRampToValueAtTime(volume, attackEnd);
+          for (let pulseAt = whistleStart + 0.045; pulseAt < releaseStart; pulseAt += 1 / 22) {
+            gain.gain.setValueAtTime(volume * 0.22, pulseAt);
+            gain.gain.linearRampToValueAtTime(volume, pulseAt + 0.018);
+          }
+          gain.gain.setValueAtTime(volume, releaseStart);
+          gain.gain.exponentialRampToValueAtTime(0.0001, whistleEnd);
+        }
         whistleStart = whistleEnd + whistleGap;
       }
 
-      oscillator.connect(whistleGain);
-      overtone.connect(overtoneGain);
-      whistleGain.connect(masterGain);
-      overtoneGain.connect(masterGain);
-      masterGain.connect(audioContext.destination);
-      oscillator.start(startAt);
-      overtone.start(startAt);
-      oscillator.stop(startAt + totalDuration + 0.02);
-      overtone.stop(startAt + totalDuration + 0.02);
+      for (const { oscillator } of voices) {
+        oscillator.start(startAt);
+        oscillator.stop(startAt + totalDuration + 0.02);
+      }
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
