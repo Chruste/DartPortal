@@ -37,6 +37,14 @@
 .match-clock { border-inline: 1px solid #ffffff20; text-align: center; }
 #halfLabel { font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 700; }
 #clock { font-variant-numeric: tabular-nums; font-size: clamp(3.2rem, 8vw, 6.5rem); font-weight: 900; line-height: 1.05; }
+#clock.clock-warning { animation: clock-red-white-blink var(--clock-blink-duration, 1.2s) steps(1, end) infinite; }
+@keyframes clock-red-white-blink {
+  0%, 49.9% { color: #ff3030; }
+  50%, 100% { color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #clock.clock-warning { animation-duration: 2s; }
+}
 .clock-controls { width: min(100%, 410px); margin-top: 5px; }
 .clock-controls button { border: 1px solid #59616e; border-radius: 5px; color: #fff; background: #303741; cursor: pointer; }
 #timeoutBtn { width: 100%; padding: 5px 10px; font-size: .82rem; font-weight: 800; }

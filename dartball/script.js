@@ -347,8 +347,13 @@
     const remaining = secondsLeft();
     const minutes = Math.floor(remaining / 60).toString().padStart(2, '0');
     const seconds = (remaining % 60).toString().padStart(2, '0');
-    $('clock').textContent = `${minutes}:${seconds}`;
-    $('clock').classList.toggle('clock-expired', state.status === 'finished');
+    const clock = $('clock');
+    clock.textContent = `${minutes}:${seconds}`;
+    clock.classList.toggle('clock-expired', state.status === 'finished');
+    const warning = state.status === 'playing' && remaining <= 30;
+    clock.classList.toggle('clock-warning', warning);
+    if (warning) clock.style.setProperty('--clock-blink-duration', `${Math.max(0.18, remaining / 30 * 1.2)}s`);
+    else clock.style.removeProperty('--clock-blink-duration');
   }
 
   function render() {
