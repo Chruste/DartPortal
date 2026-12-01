@@ -4,8 +4,17 @@
   const APP = window.DARTBALL_APP || {};
   const API = '/cloud-storage.php';
   const AUDIO_URLS = Object.freeze({
+    'crowd-base-sound-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-1.mp3',
+    'crowd-base-sound-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-2.mp3',
+    'crowd-base-sound-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-3.mp3',
+    'crowd-base-sound-4.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-4.mp3',
+    'crowd-base-sound-5.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-5.mp3',
+    'crowd-base-sound-6.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-base-sound-6.mp3',
     'crowd-cheering-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-long.mp3',
     'crowd-cheering-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-short.mp3',
+    'crowd-cheering-tackle-1.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-1.mp3',
+    'crowd-cheering-tackle-2.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-2.mp3',
+    'crowd-cheering-tackle-3.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/crowd-cheering-tackle-3.mp3',
     'referee-whistle-blow-long.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/referee-whistle-blow-long.mp3',
     'referee-whistle-blow-short.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/referee-whistle-blow-short.mp3',
     'soccer-kick.mp3': 'https://raw.githubusercontent.com/Chruste/DartPortal/refs/heads/dev/dartball/mp3/soccer-kick.mp3',
@@ -246,7 +255,10 @@
       { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
       { file: 'referee-whistle-blow-long.mp3', duration: 1 },
     ];
-    if (index >= parts.length) return;
+    if (index >= parts.length) {
+      playLongCrowdCheering();
+      return;
+    }
     const part = parts[index];
     const next = () => window.setTimeout(() => playPeriodWhistle(index + 1), 500);
     playMp3(part.file, () => {
@@ -263,8 +275,35 @@
     playMp3('soccer-kick.mp3', () => {});
   }
 
+  function playRandomTackleSound() {
+    const tackleSounds = [
+      'crowd-cheering-tackle-1.mp3',
+      'crowd-cheering-tackle-2.mp3',
+      'crowd-cheering-tackle-3.mp3',
+    ];
+    const selectedSound = tackleSounds[Math.floor(Math.random() * tackleSounds.length)];
+    playMp3(selectedSound, () => {});
+  }
+
+  function playRandomBaseCrowdSound() {
+    const baseSounds = [
+      'crowd-base-sound-1.mp3',
+      'crowd-base-sound-2.mp3',
+      'crowd-base-sound-3.mp3',
+      'crowd-base-sound-4.mp3',
+      'crowd-base-sound-5.mp3',
+      'crowd-base-sound-6.mp3',
+    ];
+    const selectedSound = baseSounds[Math.floor(Math.random() * baseSounds.length)];
+    playMp3(selectedSound, () => {});
+  }
+
   function playCrowdCheering() {
     playMp3('crowd-cheering-short.mp3', () => {});
+  }
+
+  function playLongCrowdCheering() {
+    playMp3('crowd-cheering-long.mp3', () => {});
   }
 
   function endHalf() {
@@ -381,11 +420,13 @@
     const previousBallField = state.ballField;
     let eventText = `${teamName(team)} · Dart ${dart}: ${hit.label}.`;
 
+    let possessionTaken = false;
     if (hit.kind !== 'miss') {
       if (!state.possession) {
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
           state.possession = team;
+          possessionTaken = true;
           startClockIfNeeded();
           eventText += ` Ballbesitz ${teamName(team)} auf ${fieldName(state.ballField)}.`;
         } else {
@@ -395,6 +436,7 @@
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
           state.possession = team;
+          possessionTaken = true;
           eventText += ` ${teamName(team)} erobert den Ball auf ${fieldName(state.ballField)}.`;
         } else {
           eventText += ` Ballbesitz bleibt bei ${teamName(state.possession)} auf ${fieldName(state.ballField)}.`;
@@ -427,6 +469,7 @@
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
     }
 
+    if (possessionTaken) playRandomTackleSound();
     if (state.ballField !== previousBallField) playKickSound();
     addHistory(eventText);
     if (state.status === 'ready' && state.possession === team) startClockIfNeeded();
@@ -447,6 +490,7 @@
     state.dartInTurn = 0;
     state.activeTeam = state.activeTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
     addHistory(`Rundenwechsel: ${teamName(state.activeTeam)} wirft.`);
+    playRandomBaseCrowdSound();
   }
 
   function advanceDart(manualThrow = false) {
@@ -473,9 +517,7 @@
       state.awaitingTakeout = false;
       state.lastTakeoutEventKey = eventKey;
       addHistory(`${teamName(finishedTeam)} hat die Pfeile aufgenommen.`);
-      state.activeTeam = state.activeTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
-      addHistory(`Rundenwechsel: ${teamName(state.activeTeam)} wirft.`);
-      state.dartInTurn = 0;
+      switchTeamAfterTurn();
       setStatus(`Rundenwechsel: ${teamName(state.activeTeam)} ist am Zug.`);
       render();
       void persist('scolia_takeout_finished', { source: 'scolia_ws', payload: { finishedTeam, missingDarts: 0 } });
