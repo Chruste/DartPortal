@@ -15,6 +15,7 @@
   let timerHandle = null;
   let audioContext = null;
   let pendingPeriodWhistle = false;
+  let pendingGoalWhistle = false;
   let persistQueue = Promise.resolve();
   let savedGames = [];
   let activeSaveId = null;
@@ -139,10 +140,12 @@
       }
       if (audioContext.state === 'running') {
         if (pendingPeriodWhistle) playPeriodWhistle();
+        if (pendingGoalWhistle) playGoalWhistle();
         return;
       }
       audioContext.resume().then(() => {
         if (audioContext.state === 'running' && pendingPeriodWhistle) playPeriodWhistle();
+        if (audioContext.state === 'running' && pendingGoalWhistle) playGoalWhistle();
       }).catch(() => { /* audio is optional; the game must continue */ });
     } catch (_) { /* Web Audio may be unavailable or disabled */ }
   }
@@ -204,6 +207,51 @@
       overtone.start(startAt);
       oscillator.stop(startAt + totalDuration + 0.02);
       overtone.stop(startAt + totalDuration + 0.02);
+    } catch (_) { /* sound failure must not interrupt the match */ }
+  }
+
+  function playGoalWhistle() {
+    if (!audioContext || audioContext.state !== 'running') {
+      pendingGoalWhistle = true;
+      return;
+    }
+    pendingGoalWhistle = false;
+    try {
+      const startAt = audioContext.currentTime + 0.02;
+      const duration = 0.5;
+      const oscillator = audioContext.createOscillator();
+      const overtone = audioContext.createOscillator();
+      const whistleGain = audioContext.createGain();
+      const overtoneGain = audioContext.createGain();
+      const masterGain = audioContext.createGain();
+      oscillator.type = 'triangle';
+      overtone.type = 'sine';
+      oscillator.frequency.setValueAtTime(3300, startAt);
+      oscillator.frequency.linearRampToValueAtTime(3550, startAt + 0.045);
+      oscillator.frequency.setValueAtTime(3550, startAt + duration - 0.035);
+      oscillator.frequency.linearRampToValueAtTime(3300, startAt + duration);
+      overtone.frequency.setValueAtTime(4950, startAt);
+      overtone.frequency.linearRampToValueAtTime(5325, startAt + 0.045);
+      overtone.frequency.setValueAtTime(5325, startAt + duration - 0.035);
+      overtone.frequency.linearRampToValueAtTime(4950, startAt + duration);
+      whistleGain.gain.setValueAtTime(0.0001, startAt);
+      whistleGain.gain.exponentialRampToValueAtTime(0.72, startAt + 0.012);
+      whistleGain.gain.setValueAtTime(0.72, startAt + duration - 0.035);
+      whistleGain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      overtoneGain.gain.setValueAtTime(0.0001, startAt);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.22, startAt + 0.012);
+      overtoneGain.gain.setValueAtTime(0.22, startAt + duration - 0.035);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      masterGain.gain.setValueAtTime(0.72, startAt);
+      oscillator.connect(whistleGain);
+      overtone.connect(overtoneGain);
+      whistleGain.connect(masterGain);
+      overtoneGain.connect(masterGain);
+      masterGain.connect(audioContext.destination);
+      oscillator.start(startAt);
+      overtone.start(startAt);
+      oscillator.stop(startAt + duration + 0.02);
+      overtone.stop(startAt + duration + 0.02);
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
@@ -347,6 +395,7 @@
           state.scores[scorer] += 1;
           eventText += ` ${ownGoal ? 'Eigentor!' : 'TOR!'} Punkt für ${teamName(scorer)}.`;
           addHistory(eventText, 'goal', scorer);
+          playGoalWhistle();
           state.possession = null;
           state.ballField = 'bull';
           setStatus(`${ownGoal ? 'Eigentor' : 'Tor'} für ${teamName(scorer)}! Ball zurück am Mittelkreis.`);
