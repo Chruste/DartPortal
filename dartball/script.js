@@ -918,7 +918,16 @@
       const [x, y] = state.ballCoordinates;
       const physicalRadius = Math.hypot(x, y);
       if (physicalRadius > 0) {
-        const virtualRadius = virtualRadiusFromScolia(physicalRadius);
+        let virtualRadius = virtualRadiusFromScolia(physicalRadius);
+        const positionMatch = state.ballPosition.match(/^([sSDT])(20|1[0-9]|[1-9])$/);
+        const ringBounds = positionMatch ? {
+          D: [196, 224], S: [132, 196], T: [96, 132], s: [42, 96],
+        }[positionMatch[1]] : state.ballPosition === '25' ? [18, 42] : state.ballPosition === 'bull' ? [0, 18] : null;
+        if (ringBounds) {
+          const [innerRadius, outerRadius] = ringBounds;
+          const markerMargin = Math.min(4, (outerRadius - innerRadius) / 4);
+          virtualRadius = Math.max(innerRadius + markerMargin, Math.min(outerRadius - markerMargin, virtualRadius));
+        }
         ballX = 250 + (x / physicalRadius) * virtualRadius;
         ballY = 250 - (y / physicalRadius) * virtualRadius;
       }
