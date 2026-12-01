@@ -436,6 +436,7 @@
     const manualThrow = eventMeta.source !== 'scolia_ws';
     const normalizedSector = hit.kind === 'miss' ? 'Miss' : hit.label;
     const dart = state.dartInTurn + 1;
+    const isFirstDartOfHalf = state.status === 'ready' && state.dartInTurn === 0;
     const previousBallField = state.ballField;
     let eventText = `${teamName(team)} · Dart ${dart}: ${hit.label}.`;
 
@@ -498,6 +499,7 @@
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
     }
 
+    if (isFirstDartOfHalf) playRandomBaseCrowdSound();
     if (possessionTaken) playRandomTackleSound();
     if (state.ballField !== previousBallField) playKickSound();
     addHistory(eventText);
