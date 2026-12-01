@@ -69,8 +69,8 @@
         ? rawBallPosition
         : `S${normalizedBallField}`;
     const coordinates = Array.isArray(raw.ballCoordinates) && raw.ballCoordinates.length >= 2
-      && Number.isFinite(Number(raw.ballCoordinates[0])) && Number.isFinite(Number(raw.ballCoordinates[1]))
-      ? [Number(raw.ballCoordinates[0]), Number(raw.ballCoordinates[1])]
+      && raw.ballCoordinates.slice(0, 2).every(value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 250)
+      ? raw.ballCoordinates.slice(0, 2).map(Number)
       : null;
     return {
       ...base, ...raw,
@@ -89,7 +89,7 @@
       possession: raw.possession === TEAM.ORANGE || raw.possession === TEAM.BLUE ? raw.possession : null,
       ballField: normalizedBallField,
       ballPosition,
-      ballCoordinates: ballPosition === '25' ? coordinates : null,
+      ballCoordinates: coordinates,
       dartInTurn: Math.min(3, Math.max(0, Number(raw.dartInTurn) || 0)),
       awaitingTakeout: Boolean(raw.awaitingTakeout),
       history: Array.isArray(raw.history) ? raw.history.filter(item => item && typeof item.text === 'string').slice(-200) : [],
@@ -445,10 +445,8 @@
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
-          if (hit.kind === 'bull') {
-            state.ballPosition = hit.position === '25' ? '25' : 'bull';
-            state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
-          }
+          if (hit.kind === 'bull') state.ballPosition = hit.position === '25' ? '25' : 'bull';
+          state.ballCoordinates = eventMeta.coordinates || null;
           state.possession = team;
           possessionTaken = true;
           startClockIfNeeded();
@@ -460,10 +458,8 @@
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
-          if (hit.kind === 'bull') {
-            state.ballPosition = hit.position === '25' ? '25' : 'bull';
-            state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
-          }
+          if (hit.kind === 'bull') state.ballPosition = hit.position === '25' ? '25' : 'bull';
+          state.ballCoordinates = eventMeta.coordinates || null;
           state.possession = team;
           possessionTaken = true;
           eventText += ` ${teamName(team)} erobert den Ball auf ${ballPositionName()}.`;
@@ -495,7 +491,7 @@
         }
         state.ballField = hit.kind === 'bull' ? 'bull' : hit.field;
         state.ballPosition = hit.kind === 'bull' ? (hit.position === '25' ? '25' : 'bull') : hit.label;
-        state.ballCoordinates = hit.kind === 'bull' && hit.position === '25' ? eventMeta.coordinates || null : null;
+        state.ballCoordinates = eventMeta.coordinates || null;
         eventText += ` Ball liegt jetzt auf ${hit.kind === 'bull' && hit.position === '25' ? '25 (Single Bull)' : ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
       }
     } else {
@@ -781,7 +777,7 @@
     const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(normalizedSector);
     const hitSector = /^[sSDT](?:20|1[0-9]|[1-9])$/.test(sector) ? sector : normalizedSector;
     const coordinates = Array.isArray(payload.coordinates) && payload.coordinates.length >= 2
-      && payload.coordinates.slice(0, 2).every(value => Number.isFinite(Number(value)))
+      && payload.coordinates.slice(0, 2).every(value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 250)
       ? payload.coordinates.slice(0, 2).map(Number)
       : null;
     const result = processThrow(isMiss ? 'Miss' : hitSector, {
@@ -826,6 +822,20 @@
     return { x: 250 + radius * Math.sin(angle), y: 250 - radius * Math.cos(angle) };
   }
   function sectorCenterAngle(index) { return index * 18; }
+
+  function virtualRadiusFromScolia(mmRadius) {
+    const radiusMap = [
+      [0, 0], [6.35, 18], [15.9, 42], [99, 96],
+      [107, 132], [162, 196], [170, 224],
+    ];
+    const radius = Math.max(0, Math.min(170, mmRadius));
+    for (let index = 1; index < radiusMap.length; index += 1) {
+      const [toMm, toSvg] = radiusMap[index];
+      const [fromMm, fromSvg] = radiusMap[index - 1];
+      if (radius <= toMm) return fromSvg + ((radius - fromMm) / (toMm - fromMm)) * (toSvg - fromSvg);
+    }
+    return 224;
+  }
 
   function sectorPath(innerRadius, outerRadius, startAngle, endAngle) {
     const outerStart = polarPoint(outerRadius, startAngle);
@@ -904,11 +914,14 @@
 
     let ballX = 250;
     let ballY = 250;
-    if (state.ballPosition === '25' && state.ballCoordinates) {
+    if (state.ballCoordinates) {
       const [x, y] = state.ballCoordinates;
-      const coordinateScale = 238 / 170;
-      ballX = 250 + x * coordinateScale;
-      ballY = 250 - y * coordinateScale;
+      const physicalRadius = Math.hypot(x, y);
+      if (physicalRadius > 0) {
+        const virtualRadius = virtualRadiusFromScolia(physicalRadius);
+        ballX = 250 + (x / physicalRadius) * virtualRadius;
+        ballY = 250 - (y / physicalRadius) * virtualRadius;
+      }
     } else if (state.ballPosition === '25') {
       const point = polarPoint(30, sectorCenterAngle(DARTBOARD_ORDER.indexOf(3)));
       ballX = point.x;
