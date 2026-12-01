@@ -139,18 +139,18 @@
         audioContext = new AudioContextClass();
       }
       if (audioContext.state === 'running') {
-        if (pendingPeriodWhistle) playPeriodWhistle();
-        if (pendingGoalWhistle) playGoalWhistle();
+        if (pendingPeriodWhistle) playGeneratedWhistle([0.5, 0.5, 1], 'period');
+        if (pendingGoalWhistle) playGeneratedWhistle([0.5], 'goal');
         return;
       }
       audioContext.resume().then(() => {
-        if (audioContext.state === 'running' && pendingPeriodWhistle) playPeriodWhistle();
-        if (audioContext.state === 'running' && pendingGoalWhistle) playGoalWhistle();
+        if (audioContext.state === 'running' && pendingPeriodWhistle) playGeneratedWhistle([0.5, 0.5, 1], 'period');
+        if (audioContext.state === 'running' && pendingGoalWhistle) playGeneratedWhistle([0.5], 'goal');
       }).catch(() => { /* audio is optional; the game must continue */ });
     } catch (_) { /* Web Audio may be unavailable or disabled */ }
   }
 
-  function playWhistle(durations, type) {
+  function playGeneratedWhistle(durations, type) {
     if (!audioContext || audioContext.state !== 'running') {
       if (type === 'period') pendingPeriodWhistle = true;
       else pendingGoalWhistle = true;
@@ -205,8 +205,55 @@
     } catch (_) { /* sound failure must not interrupt the match */ }
   }
 
-  function playPeriodWhistle() { playWhistle([0.5, 0.5, 1], 'period'); }
-  function playGoalWhistle() { playWhistle([0.5], 'goal'); }
+  function playMp3(file, onFailure, onEnded = () => {}) {
+    let completed = false;
+    const fail = () => {
+      if (completed) return;
+      completed = true;
+      onFailure();
+    };
+    try {
+      const audio = new Audio(`mp3/${file}`);
+      audio.preload = 'auto';
+      audio.addEventListener('ended', () => {
+        if (completed) return;
+        completed = true;
+        onEnded();
+      }, { once: true });
+      audio.addEventListener('error', fail, { once: true });
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(fail);
+    } catch (_) {
+      fail();
+    }
+  }
+
+  function playPeriodWhistle(index = 0) {
+    const parts = [
+      { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
+      { file: 'referee-whistle-blow-short.mp3', duration: 0.5 },
+      { file: 'referee-whistle-blow-long.mp3', duration: 1 },
+    ];
+    if (index >= parts.length) return;
+    const part = parts[index];
+    const next = () => window.setTimeout(() => playPeriodWhistle(index + 1), 500);
+    playMp3(part.file, () => {
+      playGeneratedWhistle([part.duration], 'period');
+      next();
+    }, next);
+  }
+
+  function playGoalWhistle() {
+    playMp3('referee-whistle-blow-short.mp3', () => playGeneratedWhistle([0.5], 'goal'));
+  }
+
+  function playKickSound() {
+    playMp3('soccer-kick.mp3', () => {});
+  }
+
+  function playCrowdCheering() {
+    playMp3('crowd-cheering-short.mp3', () => {});
+  }
 
   function endHalf() {
     if (state.status !== 'playing') return;
@@ -319,6 +366,7 @@
     const manualThrow = eventMeta.source !== 'scolia_ws';
     const normalizedSector = hit.kind === 'miss' ? 'Miss' : hit.label;
     const dart = state.dartInTurn + 1;
+    const previousBallField = state.ballField;
     let eventText = `${teamName(team)} · Dart ${dart}: ${hit.label}.`;
 
     if (hit.kind !== 'miss') {
@@ -348,7 +396,9 @@
           state.scores[scorer] += 1;
           eventText += ` ${ownGoal ? 'Eigentor!' : 'TOR!'} Punkt für ${teamName(scorer)}.`;
           addHistory(eventText, 'goal', scorer);
+          playKickSound();
           playGoalWhistle();
+          playCrowdCheering();
           state.possession = null;
           state.ballField = 'bull';
           setStatus(`${ownGoal ? 'Eigentor' : 'Tor'} für ${teamName(scorer)}! Ball zurück am Mittelkreis.`);
@@ -365,6 +415,7 @@
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
     }
 
+    if (state.ballField !== previousBallField) playKickSound();
     addHistory(eventText);
     if (state.status === 'ready' && state.possession === team) startClockIfNeeded();
     if (secondsLeft() <= 0 && state.status === 'playing') { endHalf(); return; }
