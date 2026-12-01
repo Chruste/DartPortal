@@ -46,7 +46,7 @@
       halfStartTimes: { 1: null, 2: null },
       timeRemainingMs: HALF_MS, timeout: false, lastTakeoutAt: 0,
       scores: { orange: 0, blue: 0 }, activeTeam: TEAM.ORANGE,
-      possession: null, ballField: 'bull', ballPosition: 'bull', dartInTurn: 0, awaitingTakeout: false,
+      possession: null, ballField: 'bull', ballPosition: 'bull', ballCoordinates: null, dartInTurn: 0, awaitingTakeout: false,
       history: [], eventNo: 0,
     };
   }
@@ -68,6 +68,10 @@
       : rawBallPosition && Number(rawBallPosition.slice(1)) === normalizedBallField
         ? rawBallPosition
         : `S${normalizedBallField}`;
+    const coordinates = Array.isArray(raw.ballCoordinates) && raw.ballCoordinates.length >= 2
+      && Number.isFinite(Number(raw.ballCoordinates[0])) && Number.isFinite(Number(raw.ballCoordinates[1]))
+      ? [Number(raw.ballCoordinates[0]), Number(raw.ballCoordinates[1])]
+      : null;
     return {
       ...base, ...raw,
       half: half === 2 ? 2 : 1,
@@ -85,6 +89,7 @@
       possession: raw.possession === TEAM.ORANGE || raw.possession === TEAM.BLUE ? raw.possession : null,
       ballField: normalizedBallField,
       ballPosition,
+      ballCoordinates: ballPosition === 'bull' ? coordinates : null,
       dartInTurn: Math.min(3, Math.max(0, Number(raw.dartInTurn) || 0)),
       awaitingTakeout: Boolean(raw.awaitingTakeout),
       history: Array.isArray(raw.history) ? raw.history.filter(item => item && typeof item.text === 'string').slice(-200) : [],
@@ -123,8 +128,8 @@
     const original = String(raw ?? '').trim().replace(/\s+/g, '');
     const value = original.toUpperCase();
     if (!value || ['MISS', 'M', '0', 'NONE'].includes(value)) return { kind: 'miss', label: 'Fehlwurf' };
-    if (['BULL', 'DBULL', 'BULLSEYE', '50'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Bull' };
-    if (['25', 'SBULL', 'S25', 'SINGLEBULL'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Single Bull' };
+    if (['BULL', 'DBULL', 'BULLSEYE', '50'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Bull', position: 'Bull' };
+    if (['25', 'SBULL', 'S25', 'SINGLEBULL'].includes(value)) return { kind: 'bull', field: 'bull', label: 'Single Bull', position: '25' };
     const match = original.match(/^([sSDT]?)(20|1[0-9]|[1-9])$/);
     if (!match) return null;
     const multiplier = match[1] || 'S';
@@ -330,6 +335,7 @@
     state.possession = null;
     state.ballField = 'bull';
     state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     addHistory(state.half === 1 ? 'Halbzeit. Seitenwechsel, es geht am Mittelkreis weiter.' : 'Spielende. Die zweite Halbzeit ist abgelaufen.', 'period');
     setStatus(state.half === 1 ? 'Halbzeit beendet. Nach dem Seitenwechsel die zweite Halbzeit starten.' : 'Spiel beendet.');
     render();
@@ -439,6 +445,7 @@
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
+          if (hit.kind === 'bull') state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
           state.possession = team;
           possessionTaken = true;
           startClockIfNeeded();
@@ -450,6 +457,7 @@
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
+          if (hit.kind === 'bull') state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
           state.possession = team;
           possessionTaken = true;
           eventText += ` ${teamName(team)} erobert den Ball auf ${ballPositionName()}.`;
@@ -471,6 +479,7 @@
           state.possession = null;
           state.ballField = 'bull';
           state.ballPosition = 'bull';
+          state.ballCoordinates = null;
           setStatus(`${ownGoal ? 'Eigentor' : 'Tor'} für ${teamName(scorer)}! Ball zurück am Mittelkreis.`);
           advanceDart(manualThrow);
           if (state.status === 'ready') startClockIfNeeded();
@@ -480,7 +489,8 @@
         }
         state.ballField = hit.kind === 'bull' ? 'bull' : hit.field;
         state.ballPosition = hit.kind === 'bull' ? 'bull' : hit.label;
-        eventText += ` Ball liegt jetzt auf ${ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
+        state.ballCoordinates = hit.kind === 'bull' && hit.position === '25' ? eventMeta.coordinates || null : null;
+        eventText += ` Ball liegt jetzt auf ${hit.kind === 'bull' && hit.position === '25' ? '25 (Single Bull)' : ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
       }
     } else {
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
@@ -567,6 +577,7 @@
     state.possession = null;
     state.ballField = 'bull';
     state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     state.activeTeam = TEAM.BLUE;
     state.dartInTurn = 0;
     state.awaitingTakeout = false;
@@ -763,9 +774,13 @@
     const normalizedSector = sector.toUpperCase();
     const isMiss = Boolean(payload.bounceout) || !sector || ['NONE', 'MISS', '0'].includes(normalizedSector);
     const hitSector = /^[sSDT](?:20|1[0-9]|[1-9])$/.test(sector) ? sector : normalizedSector;
+    const coordinates = Array.isArray(payload.coordinates) && payload.coordinates.length >= 2
+      && payload.coordinates.slice(0, 2).every(value => Number.isFinite(Number(value)))
+      ? payload.coordinates.slice(0, 2).map(Number)
+      : null;
     const result = processThrow(isMiss ? 'Miss' : hitSector, {
       eventType: 'throw_detected', source: 'scolia_ws', sectorResult: isMiss ? 'Miss' : sector,
-      detectionId, detectedAt: payload.detectionTime || new Date().toISOString(), payload,
+      detectionId, detectedAt: payload.detectionTime || new Date().toISOString(), payload, coordinates,
     });
     if (result === false && !archived) setStatus(`Scolia-Wurf ignoriert (Spiel pausiert oder ungültiges Feld): ${sector || 'Miss'}`, true);
   }
@@ -883,7 +898,20 @@
 
     let ballX = 250;
     let ballY = 250;
-    if (state.ballPosition !== 'bull') {
+    if (state.ballPosition === 'bull' && state.ballCoordinates) {
+      const [x, y] = state.ballCoordinates;
+      const distance = Math.hypot(x, y);
+      const normalizedDistance = Math.min(250, distance);
+      const ringRadius = 21 + (normalizedDistance / 250) * 18;
+      if (distance > 0) {
+        ballX = 250 + (x / distance) * ringRadius;
+        ballY = 250 - (y / distance) * ringRadius;
+      }
+    } else if (state.ballPosition === 'bull' && state.ballField === 'bull') {
+      const point = polarPoint(30, sectorCenterAngle(DARTBOARD_ORDER.indexOf(3)));
+      ballX = point.x;
+      ballY = point.y;
+    } else if (state.ballPosition !== 'bull') {
       const positionMatch = state.ballPosition.match(/^([sSDT])(20|1[0-9]|[1-9])$/);
       if (positionMatch) {
         const fieldIndex = DARTBOARD_ORDER.indexOf(Number(positionMatch[2]));
@@ -948,6 +976,7 @@
     state.possession = null;
     state.ballField = 'bull';
     state.ballPosition = 'bull';
+    state.ballCoordinates = null;
     addHistory(state.half === 1 ? 'Halbzeit lief während der Abwesenheit ab. Seitenwechsel erforderlich.' : 'Spielende: Die zweite Halbzeit lief während der Abwesenheit ab.', 'period');
     return true;
   }
