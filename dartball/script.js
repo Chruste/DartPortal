@@ -213,7 +213,9 @@
       onFailure();
     };
     try {
-      const audio = new Audio(`mp3/${file}`);
+      // Resolve from the app's known root path instead of the current document URL.
+      // Relative URLs can point at the wrong directory when the page is routed/re-written.
+      const audio = new Audio(new URL(`/dartball/mp3/${encodeURIComponent(file)}`, window.location.origin).href);
       audio.preload = 'auto';
       audio.addEventListener('ended', () => {
         if (completed) return;
