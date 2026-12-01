@@ -21,6 +21,7 @@
   });
   const HALF_MS = 4 * 60 * 1000 + 30 * 1000;
   const MAX_TIME_MS = 99 * 60 * 1000 + 59 * 1000;
+  const THROW_GRACE_MS = 2000;
   const STORAGE_KEY = 'dartball:local-state';
   const TEAM = { ORANGE: 'orange', BLUE: 'blue' };
   let scoliaSocket = null;
@@ -343,8 +344,8 @@
   }
 
   function updateClock() {
-    if (state.status === 'playing' && !state.timeout && secondsLeft() <= 0) endHalf();
-    const remaining = secondsLeft();
+    if (state.status === 'playing' && !state.timeout && remainingMs() <= -THROW_GRACE_MS) endHalf();
+    const remaining = Math.max(0, secondsLeft());
     const minutes = Math.floor(remaining / 60).toString().padStart(2, '0');
     const seconds = (remaining % 60).toString().padStart(2, '0');
     const clock = $('clock');
@@ -435,7 +436,7 @@
     if (archived || state.timeout || state.awaitingTakeout || ['half-time', 'finished'].includes(state.status)) return false;
     const hit = parseHit(raw);
     if (!hit) { setStatus('Ungültiger Wurf. Beispiele: S20, D6, T19, Bull, 25 oder Miss.', true); $('throwInput').focus(); return false; }
-    if (state.status === 'playing' && secondsLeft() <= 0) { endHalf(); return false; }
+    if (state.status === 'playing' && remainingMs() <= -THROW_GRACE_MS) { endHalf(); return false; }
     snapshot();
     const team = state.activeTeam;
     const manualThrow = eventMeta.source !== 'scolia_ws';
@@ -509,7 +510,7 @@
     if (state.ballField !== previousBallField) playKickSound();
     addHistory(eventText);
     if (state.status === 'ready' && state.possession === team) startClockIfNeeded();
-    if (secondsLeft() <= 0 && state.status === 'playing') { endHalf(); return; }
+    if (remainingMs() <= -THROW_GRACE_MS && state.status === 'playing') { endHalf(); return; }
     advanceDart(manualThrow);
     setStatus(state.possession === team ? `${teamName(team)} ist am Ball.` : state.possession ? `Ballbesitz ${teamName(state.possession)}.` : `Ball liegt auf ${ballPositionName()}.`);
     render();
@@ -729,7 +730,7 @@
       state = cleanState(data.save?.state || {});
       activeSaveId = Number(data.save?.id) || Number(id); storageEnabled = true; archived = Boolean(data.save?.isArchived); undoStack = [];
       try { localStorage.setItem(saveIdKey(), JSON.stringify({ saveId: activeSaveId })); } catch (_) { /* ignore */ }
-      if (state.status === 'playing' && secondsLeft() <= 0) endHalf();
+      if (state.status === 'playing' && remainingMs() <= -THROW_GRACE_MS) endHalf();
       setSaveInfo(archived ? 'Archivierter Spielstand (schreibgeschützt).' : `Spielstand geladen: ${data.save?.saveName || 'Dartball'}`);
       render();
     } catch (error) { setSaveInfo(error.message, true); }
@@ -997,7 +998,7 @@
   }
 
   function recoverExpiredHalf() {
-    if (state.status !== 'playing' || state.timeout || secondsLeft() > 0) return false;
+    if (state.status !== 'playing' || state.timeout || remainingMs() > -THROW_GRACE_MS) return false;
     state.status = state.half === 1 ? 'half-time' : 'finished';
     playPeriodWhistle();
     state.timeout = false;
