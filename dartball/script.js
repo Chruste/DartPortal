@@ -45,7 +45,7 @@
     return {
       gameType: 'dartball', half: 1, status: 'ready', halfStartedAt: null,
       halfStartTimes: { 1: null, 2: null },
-      timeRemainingMs: HALF_MS, timeout: false, lastTakeoutAt: 0,
+      timeRemainingMs: HALF_MS, timeout: false, periodEndSignaled: false, lastTakeoutAt: 0,
       scores: { orange: 0, blue: 0 }, activeTeam: TEAM.ORANGE,
       possession: null, ballField: 'bull', ballPosition: 'bull', ballCoordinates: null, dartInTurn: 0, awaitingTakeout: false,
       history: [], eventNo: 0,
@@ -80,6 +80,7 @@
       halfStartedAt: typeof raw.halfStartedAt === 'string' ? raw.halfStartedAt : null,
       timeRemainingMs: Math.max(0, Math.min(MAX_TIME_MS, Number.isFinite(Number(raw.timeRemainingMs)) ? Number(raw.timeRemainingMs) : HALF_MS)),
       timeout: Boolean(raw.timeout),
+      periodEndSignaled: Boolean(raw.periodEndSignaled),
       lastTakeoutAt: Math.max(0, Number(raw.lastTakeoutAt) || 0),
       halfStartTimes: {
         1: typeof raw.halfStartTimes?.[1] === 'string' ? raw.halfStartTimes[1] : null,
@@ -154,7 +155,7 @@
     if (state.status !== 'playing' || state.timeout || !state.halfStartedAt) return state.timeRemainingMs;
     const started = Date.parse(state.halfStartedAt);
     if (!Number.isFinite(started)) return state.timeRemainingMs;
-    return Math.max(0, state.timeRemainingMs - (Date.now() - started));
+    return state.timeRemainingMs - (Date.now() - started);
   }
 
   function secondsLeft() { return Math.ceil(remainingMs() / 1000); }
@@ -327,7 +328,8 @@
   function endHalf() {
     if (state.status !== 'playing') return;
     state.status = state.half === 1 ? 'half-time' : 'finished';
-    playPeriodWhistle();
+    if (!state.periodEndSignaled) playPeriodWhistle();
+    state.periodEndSignaled = true;
     state.awaitingTakeout = false;
     state.timeout = false;
     state.timeRemainingMs = 0;
@@ -344,7 +346,16 @@
   }
 
   function updateClock() {
-    if (state.status === 'playing' && !state.timeout && remainingMs() <= -THROW_GRACE_MS) endHalf();
+    if (state.status === 'playing' && !state.timeout) {
+      const remainingTimeMs = remainingMs();
+      if (remainingTimeMs <= 0 && !state.periodEndSignaled) {
+        state.periodEndSignaled = true;
+        playPeriodWhistle();
+        addHistory('Die reguläre Spielzeit ist abgelaufen. Scolia-Nachmeldungen werden noch 2 Sekunden angenommen.', 'period');
+        void persist('period_expired');
+      }
+      if (remainingTimeMs <= -THROW_GRACE_MS) endHalf();
+    }
     const remaining = Math.max(0, secondsLeft());
     const minutes = Math.floor(remaining / 60).toString().padStart(2, '0');
     const seconds = (remaining % 60).toString().padStart(2, '0');
@@ -425,6 +436,7 @@
     if (state.status === 'ready') {
       state.status = 'playing';
       state.timeRemainingMs = state.timeRemainingMs ?? HALF_MS;
+      state.periodEndSignaled = false;
       state.halfStartedAt = new Date().toISOString();
       state.halfStartTimes[state.half] = state.halfStartedAt;
       addHistory(`${teamName(state.activeTeam)} nimmt am Mittelkreis den Ball auf. Die Uhr läuft.`, 'period');
@@ -437,6 +449,7 @@
     const hit = parseHit(raw);
     if (!hit) { setStatus('Ungültiger Wurf. Beispiele: S20, D6, T19, Bull, 25 oder Miss.', true); $('throwInput').focus(); return false; }
     if (state.status === 'playing' && remainingMs() <= -THROW_GRACE_MS) { endHalf(); return false; }
+    const isScoliaGraceHit = eventMeta.source === 'scolia_ws' && state.status === 'playing' && remainingMs() <= 0;
     snapshot();
     const team = state.activeTeam;
     const manualThrow = eventMeta.source !== 'scolia_ws';
@@ -505,6 +518,10 @@
       eventText += ' Kein Treffer; Ballbesitz unverändert.';
     }
 
+    if (isScoliaGraceHit) {
+      playGoalWhistle();
+      playCrowdCheering();
+    }
     if (isFirstDartOfHalf) playRandomBaseCrowdSound();
     if (possessionTaken) playRandomTackleSound();
     if (state.ballField !== previousBallField) playKickSound();
@@ -583,6 +600,7 @@
     state.status = 'ready';
     state.timeRemainingMs = HALF_MS;
     state.timeout = false;
+    state.periodEndSignaled = false;
     state.halfStartedAt = null;
     state.possession = null;
     state.ballField = 'bull';
@@ -1000,7 +1018,8 @@
   function recoverExpiredHalf() {
     if (state.status !== 'playing' || state.timeout || remainingMs() > -THROW_GRACE_MS) return false;
     state.status = state.half === 1 ? 'half-time' : 'finished';
-    playPeriodWhistle();
+    if (!state.periodEndSignaled) playPeriodWhistle();
+    state.periodEndSignaled = true;
     state.timeout = false;
     state.timeRemainingMs = 0;
     state.halfStartedAt = null;
