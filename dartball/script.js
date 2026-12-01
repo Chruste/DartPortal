@@ -60,11 +60,11 @@
     const normalizedBallField = ball === 'bull' || (Number.isInteger(Number(ball)) && Number(ball) >= 1 && Number(ball) <= 20)
       ? (ball === 'bull' ? 'bull' : Number(ball))
       : 'bull';
-    const rawBallPosition = typeof raw.ballPosition === 'string' && /^(?:bull|[sSDT](?:20|1[0-9]|[1-9]))$/.test(raw.ballPosition)
+    const rawBallPosition = typeof raw.ballPosition === 'string' && /^(?:bull|25|[sSDT](?:20|1[0-9]|[1-9]))$/.test(raw.ballPosition)
       ? raw.ballPosition
       : null;
     const ballPosition = normalizedBallField === 'bull'
-      ? 'bull'
+      ? (rawBallPosition === '25' ? '25' : 'bull')
       : rawBallPosition && Number(rawBallPosition.slice(1)) === normalizedBallField
         ? rawBallPosition
         : `S${normalizedBallField}`;
@@ -89,7 +89,7 @@
       possession: raw.possession === TEAM.ORANGE || raw.possession === TEAM.BLUE ? raw.possession : null,
       ballField: normalizedBallField,
       ballPosition,
-      ballCoordinates: ballPosition === 'bull' ? coordinates : null,
+      ballCoordinates: ballPosition === '25' ? coordinates : null,
       dartInTurn: Math.min(3, Math.max(0, Number(raw.dartInTurn) || 0)),
       awaitingTakeout: Boolean(raw.awaitingTakeout),
       history: Array.isArray(raw.history) ? raw.history.filter(item => item && typeof item.text === 'string').slice(-200) : [],
@@ -104,7 +104,7 @@
   }
   function teamName(team) { return team === TEAM.ORANGE ? 'Team Orange' : 'Team Blau'; }
   function fieldName(field) { return field === 'bull' ? 'Mittelkreis' : String(field); }
-  function ballPositionName() { return state.ballPosition === 'bull' ? 'Mittelkreis' : state.ballPosition; }
+  function ballPositionName() { return state.ballPosition === '25' ? '25 (Single Bull)' : state.ballPosition === 'bull' ? 'Bull (50)' : state.ballPosition; }
   function goalName(field) { return `Doppel ${field}`; }
   function possessionText() {
     if (!state.possession) return `Ball liegt auf ${ballPositionName()}`;
@@ -445,7 +445,10 @@
         const matchesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (matchesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
-          if (hit.kind === 'bull') state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
+          if (hit.kind === 'bull') {
+            state.ballPosition = hit.position === '25' ? '25' : 'bull';
+            state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
+          }
           state.possession = team;
           possessionTaken = true;
           startClockIfNeeded();
@@ -457,7 +460,10 @@
         const takesBall = state.ballField === 'bull' ? hit.kind === 'bull' : hit.kind === 'number' && hit.field === state.ballField;
         if (takesBall) {
           if (hit.kind === 'number') state.ballPosition = hit.label;
-          if (hit.kind === 'bull') state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
+          if (hit.kind === 'bull') {
+            state.ballPosition = hit.position === '25' ? '25' : 'bull';
+            state.ballCoordinates = hit.position === '25' ? eventMeta.coordinates || null : null;
+          }
           state.possession = team;
           possessionTaken = true;
           eventText += ` ${teamName(team)} erobert den Ball auf ${ballPositionName()}.`;
@@ -488,7 +494,7 @@
           return true;
         }
         state.ballField = hit.kind === 'bull' ? 'bull' : hit.field;
-        state.ballPosition = hit.kind === 'bull' ? 'bull' : hit.label;
+        state.ballPosition = hit.kind === 'bull' ? (hit.position === '25' ? '25' : 'bull') : hit.label;
         state.ballCoordinates = hit.kind === 'bull' && hit.position === '25' ? eventMeta.coordinates || null : null;
         eventText += ` Ball liegt jetzt auf ${hit.kind === 'bull' && hit.position === '25' ? '25 (Single Bull)' : ballPositionName()}; ${teamName(team)} bleibt im Ballbesitz.`;
       }
@@ -898,16 +904,12 @@
 
     let ballX = 250;
     let ballY = 250;
-    if (state.ballPosition === 'bull' && state.ballCoordinates) {
+    if (state.ballPosition === '25' && state.ballCoordinates) {
       const [x, y] = state.ballCoordinates;
-      const distance = Math.hypot(x, y);
-      const normalizedDistance = Math.min(250, distance);
-      const ringRadius = 21 + (normalizedDistance / 250) * 18;
-      if (distance > 0) {
-        ballX = 250 + (x / distance) * ringRadius;
-        ballY = 250 - (y / distance) * ringRadius;
-      }
-    } else if (state.ballPosition === 'bull' && state.ballField === 'bull') {
+      const coordinateScale = 238 / 170;
+      ballX = 250 + x * coordinateScale;
+      ballY = 250 - y * coordinateScale;
+    } else if (state.ballPosition === '25') {
       const point = polarPoint(30, sectorCenterAngle(DARTBOARD_ORDER.indexOf(3)));
       ballX = point.x;
       ballY = point.y;
