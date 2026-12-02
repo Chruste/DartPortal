@@ -382,6 +382,7 @@
     $('activeTeamLabel').textContent = `${teamName(state.activeTeam)} am Zug`;
     $('activeTeamLabel').style.color = state.activeTeam === TEAM.ORANGE ? '#ffad5c' : '#70b7ff';
     $('dartCounter').textContent = state.status === 'playing' || state.status === 'ready' ? `Dart ${Math.min(state.dartInTurn + 1, 3)} / 3` : 'Runde pausiert';
+    renderRemainingDarts();
     $('target').textContent = targetLabel();
     $('targetHint').textContent = targetHint();
     const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
@@ -425,6 +426,26 @@
     $('undoBtn').disabled = archived || undoStack.length === 0;
     $('resetBtn').disabled = archived;
     updateClock();
+  }
+
+  function renderRemainingDarts() {
+    const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
+    [
+      { id: 'orangeDarts', team: TEAM.ORANGE },
+      { id: 'blueDarts', team: TEAM.BLUE },
+    ].forEach(({ id, team }) => {
+      const container = $(id);
+      container.replaceChildren();
+      const count = team === state.activeTeam ? dartsRemaining : 0;
+      for (let index = 0; index < count; index += 1) {
+        const dart = document.createElement('img');
+        dart.src = 'img/dart-symbol.png';
+        dart.alt = '';
+        dart.setAttribute('aria-hidden', 'true');
+        container.appendChild(dart);
+      }
+      container.setAttribute('aria-label', `${count} verbleibende Darts für ${teamName(team)}`);
+    });
   }
 
   function setStatus(message, error = false) {

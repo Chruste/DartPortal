@@ -40,6 +40,7 @@ const assets = [
   '/dartball/script.js',
   '/dartball/img/headline.png',
   '/dartball/img/background.png',
+  '/dartball/img/dart-symbol.png',
   '/dartball/img/icon-1024.png',
   '/dartball/img/icon-192.png',
   '/dartball/img/icon-512.png',
