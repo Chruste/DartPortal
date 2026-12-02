@@ -59,18 +59,11 @@
 #matchStatus { color: #d3d8df; font-size: clamp(.75rem, 1.2vw, 1rem); }
 .dartball-play { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; height: clamp(450px, calc(100vh - 470px), 760px); min-height: 450px; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
-.target-panel { display: flex; flex-direction: column; align-items: center; padding: clamp(16px, 2vw, 28px); text-align: center; }
-.round-info { display: flex; justify-content: space-between; width: 100%; gap: 8px; color: #d4dae2; font-size: .9rem; }
-#activeTeamLabel { font-weight: 800; }
-.target-caption { margin-top: 25px; color: #aeb8c5; font-size: .85rem; letter-spacing: .14em; transition: color .18s ease, text-shadow .18s ease; }
-.target { min-height: 1.1em; margin: 4px 0; font-size: clamp(3.3rem, 7vw, 6.4rem); line-height: 1.1; font-weight: 900; overflow-wrap: anywhere; transition: color .18s ease, text-shadow .18s ease; }
-.target-caption.team-orange-target, .target.team-orange-target { color: #ff9a3d; text-shadow: 0 0 18px #f28c2877; }
-.target-caption.team-blue-target, .target.team-blue-target { color: #56aaff; text-shadow: 0 0 18px #2585e877; }
-.target-hint { color: #d5d9de; min-height: 1.5em; }
-.action-status { min-height: 2.8em; margin-top: 12px; color: #e5e9ee; font-size: .92rem; }
-.throw-controls { width: min(100%, 620px); margin-top: 10px; text-align: center; }
-.dartboard-input { width: min(100%, 560px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: #15191e; box-shadow: 0 8px 24px #0009; }
+.target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: clamp(8px, 1.4vw, 20px); text-align: center; }
+.throw-controls { width: min(100%, 760px); margin: 0 auto; text-align: center; }
+.dartboard-input { width: min(100%, 700px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: #15191e; box-shadow: 0 8px 24px #0009; }
 .dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
 .board-back { fill: #101317; stroke: #c8cdd2; stroke-width: 5; }
 .board-wedge { stroke: #080a0c; stroke-width: 1.8; cursor: pointer; transition: filter .12s, opacity .12s; }
 .board-wedge.target-highlight { stroke: #fff; stroke-width: 5; filter: drop-shadow(0 0 5px #fff); }
@@ -119,12 +112,17 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .remaining-darts { min-height: 20px; gap: 3px; }
   .remaining-darts img { width: clamp(13px, 3vw, 19px); height: clamp(13px, 3vw, 19px); }
   .dartball-play { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; height: clamp(420px, calc(100vh - 420px), 700px); min-height: 420px; }
-  .target-panel { min-height: 0; padding: 14px; }
+  .target-panel { min-height: 0; padding: 8px; }
+  .throw-controls { width: min(100%, 620px); }
+  .dartboard-input { width: min(100%, 600px); }
   .ticker-panel { min-height: 0; max-height: 100%; }
 }
 @media (max-width: 520px) {
   .dartball-play { grid-template-columns: 1fr; height: auto; min-height: 0; }
-  .target-panel { min-height: 360px; }
+  .target-panel { min-height: 0; padding: 10px; }
+  .dartball-play { margin-top: 10px; }
+  .throw-controls { width: 100%; }
+  .dartboard-input { width: min(100%, 520px); }
   .ticker-panel { height: 320px; min-height: 0; max-height: none; }
 }
 @media (max-width: 420px) {

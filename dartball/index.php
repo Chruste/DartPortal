@@ -39,11 +39,6 @@ include __DIR__ . '/../header.php';
   </section>
   <section class="dartball-play">
     <aside class="target-panel">
-      <div class="round-info"><span id="activeTeamLabel">Team Orange am Zug</span><span id="dartCounter">Dart 1 / 3</span></div>
-      <div id="targetCaption" class="target-caption">AKTUELLES ZIEL</div>
-      <div id="target" class="target">Bull</div>
-      <div id="targetHint" class="target-hint">Ball aufnehmen: Single Bull oder Bull</div>
-      <div id="actionStatus" class="action-status" aria-live="polite">Spiel bereit. Treffer am Mittelkreis starten die Uhr.</div>
       <div class="throw-controls">
         <div class="dartboard-input" role="group" aria-label="Virtuelle Dartscheibe">
           <svg id="dartboardSvg" class="dartboard-svg" viewBox="0 0 500 500" role="group" aria-label="Dartscheibe mit Single-, Triple-, Double- und Bull-Feldern"></svg>

@@ -112,18 +112,14 @@
     if (!state.possession) return `Ball liegt auf ${ballPositionName()}`;
     return `Ballbesitz ${teamName(state.possession)} auf ${ballPositionName()}`;
   }
-  function targetLabel() {
-    if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Bull' : fieldName(state.ballField);
-    return goalName(goalFor(state.activeTeam));
+  function targetLabel(team) {
+    if (state.possession !== team) return state.ballField === 'bull' ? 'Mittelkreis' : fieldName(state.ballField);
+    return goalName(goalFor(team));
   }
   function targetHitCodes() {
     if (state.possession === state.activeTeam) return [`D${goalFor(state.activeTeam)}`];
     if (state.ballField === 'bull') return ['25', 'Bull'];
     return [`s${state.ballField}`, `S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
-  }
-  function targetHint() {
-    if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Ball aufnehmen: Single Bull oder Bull' : `Ball übernehmen: Single, Double oder Triple ${state.ballField}`;
-    return `Tor für ${teamName(state.activeTeam)} · ${goalName(goalFor(state.activeTeam))}`;
   }
 
   function parseHit(raw) {
@@ -372,24 +368,12 @@
     buildDartboard();
     $('orangeScore').textContent = String(state.scores.orange);
     $('blueScore').textContent = String(state.scores.blue);
-    const orangeGoal = goalFor(TEAM.ORANGE);
-    const blueGoal = goalFor(TEAM.BLUE);
-    $('orangeGoalLabel').textContent = `${orangeGoal === 6 ? 'Rechtes' : 'Linkes'} Tor · ${goalName(orangeGoal)}`;
-    $('blueGoalLabel').textContent = `${blueGoal === 6 ? 'Rechtes' : 'Linkes'} Tor · ${goalName(blueGoal)}`;
+    $('orangeGoalLabel').textContent = targetLabel(TEAM.ORANGE);
+    $('blueGoalLabel').textContent = targetLabel(TEAM.BLUE);
     $('orangeScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.ORANGE);
     $('blueScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.BLUE);
     $('halfLabel').textContent = state.half === 1 ? 'Halbzeit 1' : 'Halbzeit 2';
-    $('activeTeamLabel').textContent = `${teamName(state.activeTeam)} am Zug`;
-    $('activeTeamLabel').style.color = state.activeTeam === TEAM.ORANGE ? '#ffad5c' : '#70b7ff';
-    $('dartCounter').textContent = state.status === 'playing' || state.status === 'ready' ? `Dart ${Math.min(state.dartInTurn + 1, 3)} / 3` : 'Runde pausiert';
     renderRemainingDarts();
-    $('target').textContent = targetLabel();
-    $('targetHint').textContent = targetHint();
-    const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
-    $('targetCaption').classList.remove('team-orange-target', 'team-blue-target');
-    $('targetCaption').classList.add(activeTeamClass);
-    $('target').classList.remove('team-orange-target', 'team-blue-target');
-    $('target').classList.add(activeTeamClass);
     $('possessionBanner').textContent = possessionText();
     $('possessionBanner').classList.toggle('orange', state.possession === TEAM.ORANGE);
     $('possessionBanner').classList.toggle('blue', state.possession === TEAM.BLUE);
@@ -449,8 +433,10 @@
   }
 
   function setStatus(message, error = false) {
-    $('actionStatus').textContent = message;
-    $('actionStatus').style.color = error ? '#ff8989' : '';
+    const status = $('actionStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.style.color = error ? '#ff8989' : '';
   }
 
   function startClockIfNeeded() {
@@ -711,7 +697,7 @@
     const eventSnapshot = {
       eventNo, eventType, source: eventMeta.source || 'ui',
       playerIndex: activeTeam === TEAM.ORANGE ? 0 : 1,
-      playerName: teamName(activeTeam), targetLabel: targetLabel(),
+      playerName: teamName(activeTeam), targetLabel: targetLabel(activeTeam),
       sectorResult: eventMeta.sectorResult || '', scoreDelta: 0,
       scoreAfter: state.scores[activeTeam],
       detectedAt: eventMeta.detectedAt || new Date().toISOString(),
@@ -928,10 +914,27 @@
     const clip = svgElement('clipPath', { id: 'boardCircleClip' });
     clip.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238 }));
     defs.appendChild(clip);
+    [
+      { id: 'orangeGoalGlow', color: '#f28c28' },
+      { id: 'blueGoalGlow', color: '#2585e8' },
+    ].forEach(({ id, color }) => {
+      const gradient = svgElement('radialGradient', { id, cx: '50%', cy: '50%', r: '50%' });
+      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.32' }));
+      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.12' }));
+      gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0' }));
+      defs.appendChild(gradient);
+    });
     svg.appendChild(defs);
 
     const surface = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
     surface.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238, class: 'board-back' }));
+    [
+      { team: TEAM.ORANGE, goal: goalFor(TEAM.ORANGE), gradient: 'orangeGoalGlow' },
+      { team: TEAM.BLUE, goal: goalFor(TEAM.BLUE), gradient: 'blueGoalGlow' },
+    ].forEach(({ goal, gradient }) => {
+      const point = polarPoint(252, sectorCenterAngle(DARTBOARD_ORDER.indexOf(goal)));
+      surface.appendChild(svgElement('circle', { cx: point.x, cy: point.y, r: 210, class: 'goal-floodlight', fill: `url(#${gradient})` }));
+    });
     const rings = [
       { radii: [196, 224], multiplier: 'D', label: 'Double', classes: ['board-red', 'board-green'] },
       { radii: [132, 196], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
