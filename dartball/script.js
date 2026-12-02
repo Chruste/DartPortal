@@ -406,8 +406,18 @@
       field.setAttribute('aria-disabled', String(throwsDisabled));
       field.setAttribute('tabindex', throwsDisabled ? '-1' : '0');
     });
-    document.querySelector('.miss-hit').disabled = throwsDisabled;
-    $('undoBtn').disabled = archived || undoStack.length === 0;
+    const missDisabled = throwsDisabled;
+    const undoDisabled = archived || undoStack.length === 0;
+    document.querySelectorAll('[data-board-action="miss"]').forEach(button => {
+      button.classList.toggle('is-disabled', missDisabled);
+      button.setAttribute('aria-disabled', String(missDisabled));
+      button.setAttribute('tabindex', missDisabled ? '-1' : '0');
+    });
+    document.querySelectorAll('[data-board-action="undo"]').forEach(button => {
+      button.classList.toggle('is-disabled', undoDisabled);
+      button.setAttribute('aria-disabled', String(undoDisabled));
+      button.setAttribute('tabindex', undoDisabled ? '-1' : '0');
+    });
     $('resetBtn').disabled = archived;
     updateClock();
   }
@@ -965,6 +975,32 @@
       svg.appendChild(label);
     });
 
+    const addBoardButton = (label, x, y, width, height, className, action) => {
+      const group = svgElement('g', {
+        class: `board-mounted-button ${className}`,
+        role: 'button',
+        tabindex: '0',
+        'aria-label': label,
+        'aria-disabled': 'false',
+        'data-board-action': action,
+      });
+      group.appendChild(svgElement('rect', { x, y, width, height, rx: 18, class: 'board-button-face' }));
+      const text = svgElement('text', { x: x + width / 2, y: y + height / 2, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      if (action === 'undo') {
+        const line1 = svgElement('tspan', { x: x + width / 2, dy: '-0.62em' });
+        line1.textContent = 'Letzten Dart';
+        const line2 = svgElement('tspan', { x: x + width / 2, dy: '1.25em' });
+        line2.textContent = 'zurücknehmen';
+        text.append(line1, line2);
+      } else {
+        text.textContent = label;
+      }
+      group.appendChild(text);
+      svg.appendChild(group);
+    };
+    addBoardButton('Fehlwurf', -42, 402, 100, 96, 'miss-board-button', 'miss');
+    addBoardButton('Letzten Dart zurücknehmen', 442, 402, 100, 96, 'undo-board-button', 'undo');
+
     let ballX = 250;
     let ballY = 250;
     if (state.ballCoordinates) {
@@ -1011,9 +1047,23 @@
     document.addEventListener('keydown', unlockAudio, true);
     buildDartboard();
     $('dartboardSvg').addEventListener('click', event => {
+      const boardAction = event.target.closest('[data-board-action]');
+      if (boardAction) {
+        if (boardAction.dataset.boardAction === 'miss' && boardAction.getAttribute('aria-disabled') !== 'true') processThrow('Miss');
+        if (boardAction.dataset.boardAction === 'undo' && boardAction.getAttribute('aria-disabled') !== 'true') undo();
+        return;
+      }
       if (event.target.matches('[data-number]')) return;
       const field = event.target.closest('[data-hit]');
       if (field && !field.classList.contains('is-disabled')) processThrow(field.dataset.hit);
+    });
+    $('dartboardSvg').addEventListener('keydown', event => {
+      const boardAction = event.target.closest('[data-board-action]');
+      if (boardAction && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        if (boardAction.dataset.boardAction === 'miss' && boardAction.getAttribute('aria-disabled') !== 'true') processThrow('Miss');
+        if (boardAction.dataset.boardAction === 'undo' && boardAction.getAttribute('aria-disabled') !== 'true') undo();
+      }
     });
     $('dartboardSvg').addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-hit]')) {
@@ -1021,8 +1071,6 @@
         processThrow(event.target.dataset.hit);
       }
     });
-    document.querySelector('.miss-hit').addEventListener('click', () => processThrow('Miss'));
-    $('undoBtn').addEventListener('click', undo);
     $('timeoutBtn').addEventListener('click', toggleTimeout);
     document.querySelectorAll('[data-time-adjust]').forEach(button => button.addEventListener('click', () => adjustTime(Number(button.dataset.timeAdjust))));
     $('applyTimeAdjustBtn').addEventListener('click', () => {

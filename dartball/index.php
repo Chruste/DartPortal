@@ -31,11 +31,7 @@ include __DIR__ . '/../header.php';
     <aside class="target-panel">
       <div class="throw-controls">
         <div class="dartboard-input" role="group" aria-label="Virtuelle Dartscheibe">
-          <svg id="dartboardSvg" class="dartboard-svg" viewBox="0 0 500 500" role="group" aria-label="Dartscheibe mit Single-, Triple-, Double- und Bull-Feldern"></svg>
-        </div>
-        <div class="board-action-buttons">
-          <button type="button" class="miss-hit" data-hit="Miss" aria-label="Fehlwurf">Fehlwurf</button>
-          <button id="undoBtn" class="undo-button" type="button">Letzten Dart zurücknehmen</button>
+          <svg id="dartboardSvg" class="dartboard-svg" viewBox="-50 -50 600 600" role="group" aria-label="Dartscheibe mit Single-, Triple-, Double- und Bull-Feldern"></svg>
         </div>
       </div>
     </aside>
