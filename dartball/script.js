@@ -919,8 +919,8 @@
       { id: 'blueGoalGlow', color: '#2585e8' },
     ].forEach(({ id, color }) => {
       const gradient = svgElement('radialGradient', { id, cx: '50%', cy: '50%', r: '50%' });
-      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.32' }));
-      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.12' }));
+      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.68' }));
+      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.32' }));
       gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0' }));
       defs.appendChild(gradient);
     });
@@ -928,13 +928,6 @@
 
     const surface = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
     surface.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238, class: 'board-back' }));
-    [
-      { team: TEAM.ORANGE, goal: goalFor(TEAM.ORANGE), gradient: 'orangeGoalGlow' },
-      { team: TEAM.BLUE, goal: goalFor(TEAM.BLUE), gradient: 'blueGoalGlow' },
-    ].forEach(({ goal, gradient }) => {
-      const point = polarPoint(252, sectorCenterAngle(DARTBOARD_ORDER.indexOf(goal)));
-      surface.appendChild(svgElement('circle', { cx: point.x, cy: point.y, r: 210, class: 'goal-floodlight', fill: `url(#${gradient})` }));
-    });
     const rings = [
       { radii: [196, 224], multiplier: 'D', label: 'Double', classes: ['board-red', 'board-green'] },
       { radii: [132, 196], multiplier: 'S', label: 'Single', classes: ['board-black', 'board-cream'] },
@@ -943,6 +936,16 @@
     ];
     rings.forEach((ring, index) => addBoardRing(surface, ring, index));
     svg.appendChild(surface);
+
+    const floodlights = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
+    [
+      { goal: goalFor(TEAM.ORANGE), gradient: 'orangeGoalGlow' },
+      { goal: goalFor(TEAM.BLUE), gradient: 'blueGoalGlow' },
+    ].forEach(({ goal, gradient }) => {
+      const point = polarPoint(252, sectorCenterAngle(DARTBOARD_ORDER.indexOf(goal)));
+      floodlights.appendChild(svgElement('circle', { cx: point.x, cy: point.y, r: 210, class: 'goal-floodlight', fill: `url(#${gradient})` }));
+    });
+    svg.appendChild(floodlights);
 
     const targetCodes = new Set(targetHitCodes());
     const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
