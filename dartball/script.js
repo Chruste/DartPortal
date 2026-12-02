@@ -998,14 +998,6 @@
       group.appendChild(text);
       svg.appendChild(group);
     };
-    const signSupports = svgElement('g', { class: 'board-sign-supports', 'aria-hidden': 'true' });
-    [
-      { x1: 43, y1: 382, x2: 17, y2: 365 },
-      { x1: 83, y1: 432, x2: 105, y2: 456 },
-      { x1: 457, y1: 382, x2: 483, y2: 365 },
-      { x1: 417, y1: 432, x2: 395, y2: 456 },
-    ].forEach(line => signSupports.appendChild(svgElement('line', { ...line, class: 'board-sign-rod' })));
-    svg.appendChild(signSupports);
     addBoardButton('Fehlwurf', 'M0 338 H29 A238 238 0 0 0 129 455 L129 500 H0 Z', 67, 'miss');
     addBoardButton('Letzten Dart zurücknehmen', 'M500 338 H471 A238 238 0 0 1 371 455 L371 500 H500 Z', 433, 'undo');
 
