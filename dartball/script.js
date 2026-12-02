@@ -998,8 +998,8 @@
       group.appendChild(text);
       svg.appendChild(group);
     };
-    addBoardButton('Fehlwurf', 'M0 338 H29 A238 238 0 0 0 129 455 L129 500 H0 Z', 67, 'miss');
-    addBoardButton('Letzten Dart zurücknehmen', 'M500 338 H471 A238 238 0 0 1 371 455 L371 500 H500 Z', 433, 'undo');
+    addBoardButton('Fehlwurf', 'M8 350 H28 A238 238 0 0 0 88 418 L88 492 H8 Z', 49, 'miss');
+    addBoardButton('Letzten Dart zurücknehmen', 'M492 350 H472 A238 238 0 0 1 412 418 L412 492 H492 Z', 451, 'undo');
 
     let ballX = 250;
     let ballY = 250;
