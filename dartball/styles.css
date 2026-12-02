@@ -61,7 +61,7 @@
 .dartball-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .34fr); grid-template-rows: minmax(0, 1fr); gap: 12px; margin-top: 10px; height: clamp(400px, calc(100vh - 245px), 780px); min-height: 400px; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
 .target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
-.throw-controls { width: min(100%, 570px); aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
+.throw-controls { width: min(100%, 700px); aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
 .dartboard-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; background: transparent; }
 .dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
@@ -84,12 +84,10 @@
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 .board-mounted-button { cursor: pointer; outline: none; }
-.board-button-face { fill: #353b45; stroke: #8d98a8; stroke-width: 3; transition: fill .12s, stroke .12s, opacity .12s; }
+.board-button-face { fill: #353b45; stroke: #8d98a8; stroke-width: 3; stroke-linejoin: round; transition: fill .12s, stroke .12s, opacity .12s; }
 .board-mounted-button.miss-board-button .board-button-face { fill: #235b45; stroke: #66c69a; }
 .board-mounted-button.undo-board-button .board-button-face { fill: #4a3f26; stroke: #d7b867; }
 .board-button-label { fill: #fff; font: 700 17px Arial, sans-serif; pointer-events: none; }
-.board-mounted-button.miss-board-button .board-button-label { transform: rotate(42deg); transform-origin: 49px 430px; }
-.board-mounted-button.undo-board-button .board-button-label { transform: rotate(-42deg); transform-origin: 451px 430px; }
 .board-mounted-button:hover .board-button-face, .board-mounted-button:focus .board-button-face { fill: #566273; stroke: #fff; }
 .board-mounted-button.is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 #startNextHalfBtn { background: #185f35; border-color: #51b579; }
@@ -117,7 +115,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .dartball-play { grid-template-columns: minmax(0, 1fr) minmax(250px, .34fr); height: clamp(360px, calc(100vh - 200px), 780px); }
   .dartball-play > .scoreboard { height: 64%; }
   .dartball-play > .ticker-panel { height: 34%; max-height: 34%; }
-  .throw-controls { width: min(100%, 570px, calc(100vh - 300px)); }
+  .throw-controls { width: min(100%, 700px, calc(100vh - 200px)); }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 16px; }
 }
@@ -141,7 +139,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .remaining-darts img { width: clamp(13px, 3vw, 19px); height: clamp(13px, 3vw, 19px); }
   .dartball-play { gap: 10px; }
   .target-panel { min-height: 0; padding: 8px; }
-  .throw-controls { width: min(100%, 570px); }
+  .throw-controls { width: min(100%, 700px); }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 15px; }
   .ticker-panel { min-height: 0; max-height: 100%; }
@@ -150,7 +148,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .dartball-play { height: auto; min-height: 0; }
   .target-panel { min-height: 0; padding: 10px; }
   .dartball-play { margin-top: 10px; }
-  .throw-controls { width: min(100%, 570px); }
+  .throw-controls { width: min(100%, 700px); }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 14px; }
   .ticker-panel { height: 320px; min-height: 0; max-height: none; }
