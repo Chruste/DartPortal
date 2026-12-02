@@ -90,6 +90,7 @@
 .board-button-label { fill: #fff; font: 700 17px Arial, sans-serif; pointer-events: none; }
 .board-mounted-button:hover .board-button-face, .board-mounted-button:focus .board-button-face { fill: #566273; stroke: #fff; }
 .board-mounted-button.is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
+.board-sign-rod { stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 1px 2px #000b); }
 #startNextHalfBtn { background: #185f35; border-color: #51b579; }
 .ticker-panel { display: flex; flex-direction: column; align-self: stretch; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
 .dartball-play > .scoreboard { grid-column: 2; grid-row: 1; align-self: start; height: 62%; min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }

@@ -975,21 +975,21 @@
       svg.appendChild(label);
     });
 
-    const addBoardButton = (label, x, y, width, height, className, action) => {
+    const addBoardButton = (label, path, textX, action) => {
       const group = svgElement('g', {
-        class: `board-mounted-button ${className}`,
+        class: `board-mounted-button ${action}-board-button`,
         role: 'button',
         tabindex: '0',
         'aria-label': label,
         'aria-disabled': 'false',
         'data-board-action': action,
       });
-      group.appendChild(svgElement('rect', { x, y, width, height, rx: 18, class: 'board-button-face' }));
-      const text = svgElement('text', { x: x + width / 2, y: y + height / 2, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      group.appendChild(svgElement('path', { d: path, class: 'board-button-face' }));
+      const text = svgElement('text', { x: textX, y: 430, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
       if (action === 'undo') {
-        const line1 = svgElement('tspan', { x: x + width / 2, dy: '-0.62em' });
+        const line1 = svgElement('tspan', { x: textX, dy: '-0.62em' });
         line1.textContent = 'Letzten Dart';
-        const line2 = svgElement('tspan', { x: x + width / 2, dy: '1.25em' });
+        const line2 = svgElement('tspan', { x: textX, dy: '1.25em' });
         line2.textContent = 'zurücknehmen';
         text.append(line1, line2);
       } else {
@@ -998,8 +998,16 @@
       group.appendChild(text);
       svg.appendChild(group);
     };
-    addBoardButton('Fehlwurf', -42, 402, 100, 96, 'miss-board-button', 'miss');
-    addBoardButton('Letzten Dart zurücknehmen', 442, 402, 100, 96, 'undo-board-button', 'undo');
+    const signSupports = svgElement('g', { class: 'board-sign-supports', 'aria-hidden': 'true' });
+    [
+      { x1: 43, y1: 382, x2: 17, y2: 365 },
+      { x1: 83, y1: 432, x2: 105, y2: 456 },
+      { x1: 457, y1: 382, x2: 483, y2: 365 },
+      { x1: 417, y1: 432, x2: 395, y2: 456 },
+    ].forEach(line => signSupports.appendChild(svgElement('line', { ...line, class: 'board-sign-rod' })));
+    svg.appendChild(signSupports);
+    addBoardButton('Fehlwurf', 'M0 338 H29 A238 238 0 0 0 129 455 L129 500 H0 Z', 67, 'miss');
+    addBoardButton('Letzten Dart zurücknehmen', 'M500 338 H471 A238 238 0 0 1 371 455 L371 500 H500 Z', 433, 'undo');
 
     let ballX = 250;
     let ballY = 250;
