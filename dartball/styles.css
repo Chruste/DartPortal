@@ -61,7 +61,7 @@
 .dartball-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .34fr); grid-template-rows: minmax(0, 1fr); gap: 12px; margin-top: 10px; height: clamp(400px, calc(100vh - 245px), 780px); min-height: 400px; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
 .target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: clamp(8px, 1.4vw, 20px); text-align: center; }
-.throw-controls { width: min(100%, 760px); margin: 0 auto; text-align: center; position: relative; padding: 0 66px 56px; }
+.throw-controls { width: min(100%, 900px); margin: 0 auto; text-align: center; position: relative; padding: 0; }
 .dartboard-input { width: min(100%, 700px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: #15191e; box-shadow: 0 8px 24px #0009; }
 .dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
@@ -83,7 +83,8 @@
 .board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
-.miss-hit, .undo-button { position: absolute; bottom: 0; width: 56px; height: 56px; display: grid; place-items: center; padding: 5px; border: 1px solid #69727e; border-radius: 10px; color: white; background: #353b45; font-size: .75rem; line-height: 1.1; font-weight: 700; cursor: pointer; }
+.board-action-buttons { position: absolute; inset: 0; pointer-events: none; }
+.miss-hit, .undo-button { position: absolute; top: 50%; transform: translateY(-50%); width: clamp(76px, 10vw, 112px); min-height: 76px; display: grid; place-items: center; padding: 10px; border: 1px solid #69727e; border-radius: 12px; color: white; background: #353b45eF; font-size: clamp(.78rem, 1vw, .95rem); line-height: 1.15; font-weight: 700; cursor: pointer; pointer-events: auto; }
 .miss-hit { left: 0; }
 .undo-button { right: 0; margin: 0; }
 #startNextHalfBtn { background: #185f35; border-color: #51b579; }
@@ -111,8 +112,10 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .dartball-play { grid-template-columns: minmax(0, 1fr) minmax(250px, .34fr); height: clamp(360px, calc(100vh - 200px), 780px); }
   .dartball-play > .scoreboard { height: 64%; }
   .dartball-play > .ticker-panel { height: 34%; max-height: 34%; }
-  .throw-controls { width: min(100%, 760px); }
+  .throw-controls { width: min(100%, 900px); }
   .dartboard-input { width: min(100%, min(700px, calc(100vh - 300px))); }
+  .miss-hit { left: max(0px, calc((100% - min(100%, min(700px, calc(100vh - 300px)))) / 2 - 120px)); }
+  .undo-button { right: max(0px, calc((100% - min(100%, min(700px, calc(100vh - 300px)))) / 2 - 120px)); }
 }
 @media (orientation: portrait), (max-width: 780px) {
   .dartball-play { grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; min-height: 0; }
@@ -134,18 +137,18 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .remaining-darts img { width: clamp(13px, 3vw, 19px); height: clamp(13px, 3vw, 19px); }
   .dartball-play { gap: 10px; }
   .target-panel { min-height: 0; padding: 8px; }
-  .throw-controls { width: min(100%, 620px); padding: 0 58px 52px; }
+  .throw-controls { width: min(100%, 760px); padding: 0; }
   .dartboard-input { width: min(100%, 600px); }
-  .miss-hit, .undo-button { width: 50px; height: 50px; }
+  .miss-hit { left: 0; }
+  .undo-button { right: 0; }
   .ticker-panel { min-height: 0; max-height: 100%; }
 }
 @media (max-width: 520px) {
   .dartball-play { height: auto; min-height: 0; }
   .target-panel { min-height: 0; padding: 10px; }
   .dartball-play { margin-top: 10px; }
-  .throw-controls { width: 100%; padding: 0 48px 50px; }
+  .throw-controls { width: 100%; padding: 0; }
   .dartboard-input { width: min(100%, 520px); }
-  .miss-hit, .undo-button { width: 44px; height: 48px; font-size: .68rem; }
   .ticker-panel { height: 320px; min-height: 0; max-height: none; }
 }
 @media (max-width: 420px) {
