@@ -919,8 +919,8 @@
       { id: 'blueGoalGlow', color: '#2585e8' },
     ].forEach(({ id, color }) => {
       const gradient = svgElement('radialGradient', { id, cx: '50%', cy: '50%', r: '50%' });
-      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.68' }));
-      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.32' }));
+      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.42' }));
+      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.18' }));
       gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0' }));
       defs.appendChild(gradient);
     });
