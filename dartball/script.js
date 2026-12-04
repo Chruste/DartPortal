@@ -961,7 +961,7 @@
         const isMiss = item.action === 'miss';
         const textX = item.x + (isMiss ? 238 : 12);
         const text = svgElement('text', {
-          x: textX, y: 486,
+          x: textX, y: 470,
           class: 'board-quadrant-label', 'text-anchor': isMiss ? 'end' : 'start', 'dominant-baseline': 'central',
           'font-size': '23', 'font-weight': '700',
         });
