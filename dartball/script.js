@@ -414,28 +414,28 @@
 
   function renderRemainingDarts() {
     const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
-    const leftTeam = state.half === 1 ? TEAM.BLUE : TEAM.ORANGE;
-    const rightTeam = leftTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
+    const teamBySide = state.half === 1
+      ? { left: TEAM.BLUE, right: TEAM.ORANGE }
+      : { left: TEAM.ORANGE, right: TEAM.BLUE };
     document.querySelectorAll('[data-darts-quadrant]').forEach(container => {
-      const team = container.getAttribute('data-darts-quadrant') === 'left' ? leftTeam : rightTeam;
+      const side = container.getAttribute('data-darts-quadrant');
+      const team = teamBySide[side];
       container.classList.toggle('team-orange', team === TEAM.ORANGE);
       container.classList.toggle('team-blue', team === TEAM.BLUE);
       container.classList.toggle('team-active', team === state.activeTeam);
     });
     document.querySelectorAll('[data-darts-indicator]').forEach(container => {
       const side = container.getAttribute('data-darts-indicator');
-      const team = side === 'left' ? leftTeam : rightTeam;
-      const sideTeam = team;
+      const team = teamBySide[side];
       container.replaceChildren();
       const count = team === state.activeTeam ? dartsRemaining : 0;
-      const teamX = sideTeam === TEAM.ORANGE ? 0 : 250;
       const dartWidth = 32;
       const outerGap = dartWidth / 4;
       for (let index = 0; index < count; index += 1) {
-        const offset = sideTeam === TEAM.ORANGE
+        const x = side === 'left'
           ? outerGap + index * (dartWidth + 8)
-          : 250 - outerGap - dartWidth - index * (dartWidth + 8);
-        const dart = svgElement('image', { x: teamX + offset, y: outerGap, width: dartWidth, height: dartWidth, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
+          : 500 - outerGap - dartWidth - index * (dartWidth + 8);
+        const dart = svgElement('image', { x, y: outerGap, width: dartWidth, height: dartWidth, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
         dart.setAttribute('aria-hidden', 'true');
         container.appendChild(dart);
       }
