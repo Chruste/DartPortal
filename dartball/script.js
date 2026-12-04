@@ -414,7 +414,7 @@
 
   function renderRemainingDarts() {
     const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
-    const leftTeam = state.half === 1 ? TEAM.ORANGE : TEAM.BLUE;
+    const leftTeam = state.half === 1 ? TEAM.BLUE : TEAM.ORANGE;
     const rightTeam = leftTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
     document.querySelectorAll('[data-darts-quadrant]').forEach(container => {
       const team = container.getAttribute('data-darts-quadrant') === 'left' ? leftTeam : rightTeam;
