@@ -939,12 +939,15 @@
     });
     svg.appendChild(defs);
 
-    const quadrants = svgElement('g', { class: 'board-quadrants' });
+    const appClip = svgElement('clipPath', { id: 'boardContainerClip' });
+    appClip.appendChild(svgElement('rect', { x: 0, y: 0, width: 500, height: 500, rx: 12, ry: 12 }));
+    defs.appendChild(appClip);
+    const quadrants = svgElement('g', { class: 'board-quadrants', 'clip-path': 'url(#boardContainerClip)' });
     [
       { x: 0, y: 0, side: 'left', label: 'Darts für linkes Team' },
       { x: 250, y: 0, side: 'right', label: 'Darts für rechtes Team' },
-      { x: 0, y: 250, action: 'miss', label: 'Fehlwurf' },
-      { x: 250, y: 250, action: 'undo', label: 'Rückgängig' },
+      { x: 0, y: 250, action: 'undo', label: 'Rückgängig' },
+      { x: 250, y: 250, action: 'miss', label: 'Fehlwurf' },
     ].forEach(item => {
       const group = svgElement('g', {
         class: item.action ? `board-quadrant board-quadrant-${item.action}` : 'board-quadrant board-quadrant-team',
@@ -956,9 +959,9 @@
       if (item.action) {
         group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
         const isMiss = item.action === 'miss';
-        const textX = isMiss ? 50 : 450;
-        const textY = isMiss ? 438 : 450;
-        const rotation = isMiss ? 45 : -45;
+        const textX = isMiss ? 450 : 50;
+        const textY = isMiss ? 450 : 438;
+        const rotation = isMiss ? -45 : 45;
         const text = svgElement('text', {
           x: textX, y: textY, transform: `rotate(${rotation} ${textX} ${textY})`,
           class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central',

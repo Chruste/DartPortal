@@ -61,13 +61,11 @@
 #matchStatus { color: #d3d8df; font-size: clamp(.75rem, 1.2vw, 1rem); }
 .dartball-play { display: grid; width: min(100%, calc((100vh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; grid-template-columns: 9fr 7fr; grid-template-rows: minmax(0, 1fr); gap: 12px; margin: 10px auto 0; height: auto; min-height: 0; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
+.target-panel { overflow: hidden; }
 .target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
 .throw-controls { width: 100%; height: 100%; aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
 .dartboard-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; background: transparent; }
-.dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.board-quadrants { pointer-events: none; }
-.board-quadrant { pointer-events: auto; }
-.board-quadrant[data-darts-team] { pointer-events: none; }
+.dartboard-svg { display: block; width: 100%; height: 100%; overflow: hidden; }
 .board-quadrants { pointer-events: none; }
 .board-quadrant { pointer-events: auto; }
 .board-quadrant[data-darts-team] { pointer-events: none; }
@@ -90,15 +88,15 @@
 .board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
-.board-quadrant-face { fill: #1b2028; stroke: #48515e; stroke-width: 2; transition: fill .16s ease, stroke .16s ease, opacity .16s ease; }
+.board-quadrant-face { fill: #1b2028; stroke: none; stroke-width: 0; transition: fill .16s ease, opacity .16s ease; }
 .board-quadrant[data-darts-quadrant].team-orange.team-active .board-quadrant-face { fill: #a64e16; stroke: #f28c28; }
 .board-quadrant[data-darts-quadrant].team-blue.team-active .board-quadrant-face { fill: #145da0; stroke: #2585e8; }
 .board-quadrant-label { fill: #fff; font: 700 19px Arial, sans-serif; pointer-events: none; }
 .board-quadrant-dart { pointer-events: none; }
 .board-quadrant[data-board-action] { cursor: pointer; outline: none; }
-.board-quadrant[data-board-action]:hover .board-quadrant-face, .board-quadrant[data-board-action]:focus .board-quadrant-face { fill: #394453; stroke: #fff; }
-.board-quadrant[data-board-action="miss"] .board-quadrant-face { fill: #193e31; stroke: #56ae82; }
-.board-quadrant[data-board-action="undo"] .board-quadrant-face { fill: #403821; stroke: #bca453; }
+.board-quadrant[data-board-action]:hover .board-quadrant-face, .board-quadrant[data-board-action]:focus .board-quadrant-face { filter: brightness(1.2); }
+.board-quadrant[data-board-action="miss"] .board-quadrant-face { fill: #663337; }
+.board-quadrant[data-board-action="undo"] .board-quadrant-face { fill: #403821; }
 .board-quadrant[data-board-action].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 #startNextHalfBtn { background: #185f35; border-color: #51b579; }
 .ticker-panel { display: flex; flex-direction: column; align-self: stretch; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
