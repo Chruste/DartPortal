@@ -91,8 +91,9 @@
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 .board-quadrant-face { fill: #1b2028; stroke: #48515e; stroke-width: 2; transition: fill .16s ease, stroke .16s ease, opacity .16s ease; }
-.board-quadrant[data-darts-team="orange"].team-active .board-quadrant-face { fill: #a64e16; stroke: #f28c28; }
-.board-quadrant[data-darts-team="blue"].team-active .board-quadrant-face { fill: #145da0; stroke: #2585e8; }
+.board-quadrant[data-darts-quadrant].team-orange .board-quadrant-face { fill: #67340f; stroke: #f28c28; }
+.board-quadrant[data-darts-quadrant].team-blue .board-quadrant-face { fill: #104478; stroke: #2585e8; }
+.board-quadrant[data-darts-quadrant].team-active .board-quadrant-face { filter: brightness(1.35); }
 .board-quadrant-label { fill: #fff; font: 700 19px Arial, sans-serif; pointer-events: none; }
 .board-quadrant-dart { pointer-events: none; }
 .board-quadrant[data-board-action] { cursor: pointer; outline: none; }

@@ -414,17 +414,23 @@
 
   function renderRemainingDarts() {
     const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
-    document.querySelectorAll('[data-darts-team]').forEach(container => {
-      const team = container.getAttribute('data-darts-team');
+    const leftTeam = state.half === 1 ? TEAM.ORANGE : TEAM.BLUE;
+    const rightTeam = leftTeam === TEAM.ORANGE ? TEAM.BLUE : TEAM.ORANGE;
+    document.querySelectorAll('[data-darts-quadrant]').forEach(container => {
+      const team = container.getAttribute('data-darts-quadrant') === 'left' ? leftTeam : rightTeam;
+      container.classList.toggle('team-orange', team === TEAM.ORANGE);
+      container.classList.toggle('team-blue', team === TEAM.BLUE);
       container.classList.toggle('team-active', team === state.activeTeam);
     });
     document.querySelectorAll('[data-darts-indicator]').forEach(container => {
       const team = container.getAttribute('data-darts-indicator');
+      const sideTeam = container.closest('[data-darts-quadrant]').getAttribute('data-darts-quadrant') === 'left' ? leftTeam : rightTeam;
       container.replaceChildren();
       const count = team === state.activeTeam ? dartsRemaining : 0;
-      const teamX = team === TEAM.ORANGE ? 0 : 250;
+      const teamX = sideTeam === TEAM.ORANGE ? 0 : 250;
       for (let index = 0; index < count; index += 1) {
-        const dart = svgElement('image', { x: teamX + 70 + index * 42, y: 26, width: 32, height: 32, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
+        const offset = sideTeam === TEAM.ORANGE ? 24 + index * 42 : 226 - index * 42;
+        const dart = svgElement('image', { x: teamX + offset, y: 24, width: 32, height: 32, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
         dart.setAttribute('aria-hidden', 'true');
         container.appendChild(dart);
       }
@@ -930,22 +936,23 @@
 
     const quadrants = svgElement('g', { class: 'board-quadrants' });
     [
-      { x: 0, y: 0, team: TEAM.ORANGE, id: 'orangeDarts', label: 'Darts für Team Orange' },
-      { x: 250, y: 0, team: TEAM.BLUE, id: 'blueDarts', label: 'Darts für Team Blau' },
+      { x: 0, y: 0, label: 'Darts für Team Orange' },
+      { x: 250, y: 0, label: 'Darts für Team Blau' },
       { x: 0, y: 250, action: 'miss', label: 'Fehlwurf' },
       { x: 250, y: 250, action: 'undo', label: 'Rückgängig' },
     ].forEach(item => {
       const group = svgElement('g', {
-        class: item.team ? `board-quadrant team-${item.team}` : `board-quadrant board-quadrant-${item.action}`,
-        ...(item.action ? { role: 'button', tabindex: '0', 'aria-label': item.label, 'aria-disabled': 'false', 'data-board-action': item.action } : { 'data-darts-team': item.team }),
+        class: item.action ? `board-quadrant board-quadrant-${item.action}` : 'board-quadrant board-quadrant-team',
+        ...(item.action ? { role: 'button', tabindex: '0', 'aria-label': item.label, 'aria-disabled': 'false', 'data-board-action': item.action } : { 'data-darts-quadrant': item.x === 0 ? 'left' : 'right' }),
       });
       group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
-      if (item.team) {
-        group.appendChild(svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.team }));
-      } else {
+      if (item.action) {
         const text = svgElement('text', { x: item.x + 125, y: item.y + 125, class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
         text.textContent = item.label;
         group.appendChild(text);
+      } else {
+        const darts = svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.x === 0 ? TEAM.ORANGE : TEAM.BLUE });
+        group.appendChild(darts);
       }
       quadrants.appendChild(group);
     });
