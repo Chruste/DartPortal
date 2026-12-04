@@ -3,9 +3,10 @@
   --blue: #2585e8;
   --panel: rgba(15, 18, 24, .94);
   color: #f6f7fb;
-  max-width: 1500px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 0 16px 28px;
+  padding: 0 16px 20px;
   font-family: Arial, sans-serif;
 }
 #dartballApp * { box-sizing: border-box; }
@@ -58,10 +59,10 @@
 .custom-time-adjust input { width: 58px; padding: 3px; border: 1px solid #59616e; border-radius: 4px; color: white; background: #14171c; font: inherit; }
 .custom-time-adjust button { padding: 3px 6px; font-size: .68rem; }
 #matchStatus { color: #d3d8df; font-size: clamp(.75rem, 1.2vw, 1rem); }
-.dartball-play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .34fr); grid-template-rows: minmax(0, 1fr); gap: 12px; margin-top: 10px; height: clamp(400px, calc(100vh - 245px), 780px); min-height: 400px; align-items: stretch; }
+.dartball-play { display: grid; width: min(100%, calc((100vh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; grid-template-columns: 9fr 7fr; grid-template-rows: minmax(0, 1fr); gap: 12px; margin: 10px auto 0; height: auto; min-height: 0; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
 .target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
-.throw-controls { width: min(100%, 700px); aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
+.throw-controls { width: 100%; height: 100%; aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
 .dartboard-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; background: transparent; }
 .dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
@@ -112,16 +113,14 @@
 .rules-note { display: none; }
 button:disabled { opacity: .48; cursor: not-allowed; }
 @media (orientation: landscape) and (min-width: 781px) {
-  .dartball-play { grid-template-columns: minmax(0, 1fr) minmax(250px, .34fr); height: clamp(360px, calc(100vh - 200px), 780px); }
   .dartball-play > .scoreboard { height: 64%; }
   .dartball-play > .ticker-panel { height: 34%; max-height: 34%; }
-  .throw-controls { width: min(100%, 700px, calc(100vh - 200px)); }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 16px; }
 }
 @media (orientation: portrait), (max-width: 780px) {
-  .dartball-play { grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; min-height: 0; }
-  .dartball-play > .target-panel { grid-column: 1; grid-row: 1; }
+  .dartball-play { width: 100%; aspect-ratio: auto; grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; min-height: 0; }
+  .dartball-play > .target-panel { grid-column: 1; grid-row: 1; width: 100%; aspect-ratio: 1; }
   .dartball-play > .scoreboard { grid-column: 1; grid-row: 2; align-self: stretch; height: 190px; min-height: 170px; grid-template-columns: 1fr 1.05fr 1fr; grid-template-rows: 1fr; }
   .dartball-play > .scoreboard .match-clock { grid-column: 2; grid-row: 1; border-inline: 1px solid #ffffff20; border-bottom: 0; }
   .dartball-play > .scoreboard #orangeScorePanel { grid-column: 1; grid-row: 1; }
@@ -139,7 +138,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .remaining-darts img { width: clamp(13px, 3vw, 19px); height: clamp(13px, 3vw, 19px); }
   .dartball-play { gap: 10px; }
   .target-panel { min-height: 0; padding: 8px; }
-  .throw-controls { width: min(100%, 700px); }
+  .throw-controls { width: 100%; height: 100%; }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 15px; }
   .ticker-panel { min-height: 0; max-height: 100%; }
@@ -148,7 +147,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .dartball-play { height: auto; min-height: 0; }
   .target-panel { min-height: 0; padding: 10px; }
   .dartball-play { margin-top: 10px; }
-  .throw-controls { width: min(100%, 700px); }
+  .throw-controls { width: 100%; height: 100%; }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
   .board-button-label { font-size: 14px; }
   .ticker-panel { height: 320px; min-height: 0; max-height: none; }
@@ -161,6 +160,6 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .remaining-darts img { width: 14px; height: 14px; }
   #clock { font-size: 2.8rem; }
   #halfLabel { font-size: .92rem; }
-  .throw-controls { width: min(100%, 500px); }
+  .throw-controls { width: 100%; height: 100%; }
   .dartboard-input { inset: 0; width: 100%; height: 100%; }
 }

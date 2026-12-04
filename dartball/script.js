@@ -985,8 +985,8 @@
         'data-board-action': action,
       });
       group.appendChild(svgElement('path', { d: path, class: 'board-button-face' }));
-      const rotation = action === 'miss' ? `rotate(45 ${textX} 445)` : `rotate(-45 ${textX} 445)`;
-      const text = svgElement('text', { x: textX, y: 445, transform: rotation, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      const rotation = action === 'miss' ? `rotate(-24 ${textX} 466)` : `rotate(24 ${textX} 466)`;
+      const text = svgElement('text', { x: textX, y: 466, transform: rotation, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
       if (action === 'undo') {
         const line1 = svgElement('tspan', { x: textX, dy: '-0.62em' });
         line1.textContent = 'Letzten Dart';
@@ -999,8 +999,8 @@
       group.appendChild(text);
       svg.appendChild(group);
     };
-    addBoardButton('Fehlwurf', 'M-35 250 Q-35 240 -25 244 L-8 344 A275 275 0 0 0 156 508 L190 526 Q200 532 188 532 H-25 Q-35 532 -35 522 Z', 28, 'miss');
-    addBoardButton('Letzten Dart zurücknehmen', 'M535 250 Q535 240 525 244 L508 344 A275 275 0 0 1 344 508 L310 526 Q300 532 312 532 H525 Q535 532 535 522 Z', 472, 'undo');
+    addBoardButton('Fehlwurf', 'M8 310 Q8 302 17 304 L35 405 Q41 445 78 457 L157 482 Q169 486 178 477 L190 489 Q193 495 184 495 H28 Q14 495 12 481 Z', 92, 'miss');
+    addBoardButton('Letzten Dart zurücknehmen', 'M492 310 Q492 302 483 304 L465 405 Q459 445 422 457 L343 482 Q331 486 322 477 L310 489 Q307 495 316 495 H472 Q486 495 488 481 Z', 408, 'undo');
 
     let ballX = 250;
     let ballY = 250;
