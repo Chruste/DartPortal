@@ -36,7 +36,7 @@ include __DIR__ . '/../header.php';
       </div>
     </aside>
     <section class="scoreboard" aria-label="Spielstand">
-      <div id="orangeScorePanel" class="team-score team-orange"><span>TEAM ORANGE</span><strong id="orangeScore">0</strong><small id="orangeGoalLabel">Rechtes Tor · Doppel 6</small><div id="orangeDarts" class="remaining-darts" aria-label="Verbleibende Darts für Team Orange"></div></div>
+      <div id="orangeScorePanel" class="team-score team-orange"><span>TEAM ORANGE</span><strong id="orangeScore">0</strong></div>
       <div class="match-clock"><span id="halfLabel">Halbzeit 1</span><strong id="clock">04:30</strong><span id="matchStatus">Anstoß: Mittelkreis</span>
         <div class="clock-controls">
           <button id="timeoutBtn" type="button" disabled>Timeout</button>
@@ -49,7 +49,7 @@ include __DIR__ . '/../header.php';
           <label class="custom-time-adjust">Zeitkorrektur (Sek.) <input id="customTimeAdjust" type="number" step="1" value="0"><button id="applyTimeAdjustBtn" type="button">Anwenden</button></label>
         </div>
       </div>
-      <div id="blueScorePanel" class="team-score team-blue"><span>TEAM BLAU</span><strong id="blueScore">0</strong><small id="blueGoalLabel">Linkes Tor · Doppel 11</small><div id="blueDarts" class="remaining-darts" aria-label="Verbleibende Darts für Team Blau"></div></div>
+      <div id="blueScorePanel" class="team-score team-blue"><span>TEAM BLAU</span><strong id="blueScore">0</strong></div>
     </section>
     <section class="ticker-panel" aria-label="Spielverlauf">
       <div id="possessionBanner" class="possession-banner">Ball liegt am Mittelkreis</div>

@@ -368,8 +368,6 @@
     buildDartboard();
     $('orangeScore').textContent = String(state.scores.orange);
     $('blueScore').textContent = String(state.scores.blue);
-    $('orangeGoalLabel').textContent = targetLabel(TEAM.ORANGE);
-    $('blueGoalLabel').textContent = targetLabel(TEAM.BLUE);
     $('orangeScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.ORANGE);
     $('blueScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.BLUE);
     $('halfLabel').textContent = state.half === 1 ? 'Halbzeit 1' : 'Halbzeit 2';
@@ -441,8 +439,10 @@
       }
       container.setAttribute('aria-label', `${count} verbleibende Darts für ${teamName(team)}`);
     });
-    $('orangeDarts').replaceChildren();
-    $('blueDarts').replaceChildren();
+    document.querySelectorAll('[data-goal-display]').forEach(label => {
+      const side = label.getAttribute('data-goal-display');
+      label.textContent = targetLabel(teamBySide[side]);
+    });
   }
 
   function setStatus(message, error = false) {
@@ -972,6 +972,14 @@
       } else {
         const darts = svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.side });
         group.appendChild(darts);
+        const goalLabel = svgElement('text', {
+          x: item.side === 'left' ? 8 : 492,
+          y: 66,
+          class: 'board-quadrant-goal',
+          'data-goal-display': item.side,
+          'text-anchor': item.side === 'left' ? 'start' : 'end',
+        });
+        group.appendChild(goalLabel);
       }
       quadrants.appendChild(group);
     });
