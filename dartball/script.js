@@ -956,13 +956,13 @@
       if (item.action) {
         group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
         const isMiss = item.action === 'miss';
-        const textX = isMiss ? 76 : 424;
-        const textY = isMiss ? 398 : 424;
+        const textX = isMiss ? 50 : 450;
+        const textY = isMiss ? 438 : 450;
         const rotation = isMiss ? 45 : -45;
         const text = svgElement('text', {
           x: textX, y: textY, transform: `rotate(${rotation} ${textX} ${textY})`,
           class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central',
-          'font-size': '25', 'font-weight': '700', stroke: '#111820', 'stroke-width': '3', 'paint-order': 'stroke',
+          'font-size': '23', 'font-weight': '700', stroke: '#111820', 'stroke-width': '3', 'paint-order': 'stroke',
         });
         text.textContent = item.label;
         group.appendChild(text);
