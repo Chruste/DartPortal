@@ -952,7 +952,14 @@
       });
       group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
       if (item.action) {
-        const text = svgElement('text', { x: item.x + 125, y: item.y + 125, class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+        const isMiss = item.action === 'miss';
+        const textX = isMiss ? 88 : 408;
+        const textY = 250;
+        const rotation = isMiss ? 45 : -45;
+        const text = svgElement('text', {
+          x: textX, y: textY, transform: `rotate(${rotation} ${textX} ${textY})`,
+          class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central',
+        });
         text.textContent = item.label;
         group.appendChild(text);
       } else {
