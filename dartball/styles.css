@@ -30,14 +30,16 @@
 .scoreboard { height: clamp(190px, 30vh, 310px); min-height: 190px; display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: stretch; background: linear-gradient(110deg, #12151b, #1d222b, #12151b); border: 1px solid #464d58; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 35px #0007; }
 .team-score, .match-clock { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 14px; }
 .team-score { color: #fff; }
-.team-score span { font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 800; letter-spacing: .08em; }
+.team-score span { width: 100%; text-align: center; font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 800; letter-spacing: .08em; }
 .team-score strong { font-size: clamp(4rem, 11vw, 8rem); line-height: .96; text-shadow: 0 4px 15px #0008; }
 .team-score small { color: #e2e5e9; font-size: clamp(.72rem, 1vw, 1rem); }
 .remaining-darts { display: flex; min-height: 24px; align-items: center; justify-content: center; gap: 5px; }
 .remaining-darts img { display: block; width: clamp(16px, 2vw, 25px); height: clamp(16px, 2vw, 25px); object-fit: contain; }
-.team-orange, .team-blue { background: transparent; transition: background .2s ease, box-shadow .2s ease; }
-.team-score.team-active.team-orange { background: linear-gradient(140deg, #bc5b12dd, #ed861d99); box-shadow: inset 0 0 30px #ff9a2c55; }
-.team-score.team-active.team-blue { background: linear-gradient(220deg, #075ab7dd, #2788eaaa); box-shadow: inset 0 0 30px #2788ea55; }
+.team-orange, .team-blue { transition: background .2s ease, box-shadow .2s ease; }
+.team-score.team-orange { background: linear-gradient(140deg, #8b430fdd, #c96a1c99); }
+.team-score.team-blue { background: linear-gradient(220deg, #064780dd, #176db3aa); }
+.team-score.team-active.team-orange { box-shadow: inset 0 0 30px #ff9a2c55; }
+.team-score.team-active.team-blue { box-shadow: inset 0 0 30px #2788ea55; }
 .match-clock { border-inline: 1px solid #ffffff20; text-align: center; }
 #halfLabel { font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 700; }
 #clock { font-variant-numeric: tabular-nums; font-size: clamp(3.2rem, 8vw, 6.5rem); font-weight: 900; line-height: 1.05; }
