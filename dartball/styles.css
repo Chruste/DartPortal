@@ -95,7 +95,8 @@
 .board-quadrant[data-darts-quadrant].team-orange.team-active .board-quadrant-face { fill: #a64e16; stroke: #f28c28; }
 .board-quadrant[data-darts-quadrant].team-blue.team-active .board-quadrant-face { fill: #145da0; stroke: #2585e8; }
 .board-quadrant-label { fill: #fff; font: 700 19px Arial, sans-serif; pointer-events: none; }
-.board-quadrant-goal { fill: #fff; font: 700 16px Arial, sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.board-quadrant-goal-heading { fill: #fff; font: 600 12px Arial, sans-serif; pointer-events: none; }
+.board-quadrant-goal { fill: #fff; font: 700 13px Arial, sans-serif; pointer-events: none; }
 .board-quadrant-dart { pointer-events: none; }
 .board-quadrant[data-board-action] { cursor: pointer; outline: none; }
 .board-quadrant[data-board-action]:hover .board-quadrant-face, .board-quadrant[data-board-action]:focus .board-quadrant-face { filter: brightness(1.2); }

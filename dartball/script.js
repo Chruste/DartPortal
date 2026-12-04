@@ -959,22 +959,28 @@
       if (item.action) {
         group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
         const isMiss = item.action === 'miss';
-        const textX = isMiss ? 450 : 50;
-        const textY = isMiss ? 450 : 438;
-        const rotation = isMiss ? -45 : 45;
+        const textX = item.x + (isMiss ? 238 : 12);
         const text = svgElement('text', {
-          x: textX, y: textY, transform: `rotate(${rotation} ${textX} ${textY})`,
-          class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central',
-          'font-size': '23', 'font-weight': '700', stroke: '#111820', 'stroke-width': '3', 'paint-order': 'stroke',
+          x: textX, y: 486,
+          class: 'board-quadrant-label', 'text-anchor': isMiss ? 'end' : 'start', 'dominant-baseline': 'central',
+          'font-size': '23', 'font-weight': '700',
         });
         text.textContent = item.label;
         group.appendChild(text);
       } else {
         const darts = svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.side });
         group.appendChild(darts);
+        const goalHeading = svgElement('text', {
+          x: item.side === 'left' ? 8 : 492,
+          y: 62,
+          class: 'board-quadrant-goal-heading',
+          'text-anchor': item.side === 'left' ? 'start' : 'end',
+        });
+        goalHeading.textContent = 'Aktuelles Ziel:';
+        group.appendChild(goalHeading);
         const goalLabel = svgElement('text', {
           x: item.side === 'left' ? 8 : 492,
-          y: 66,
+          y: 82,
           class: 'board-quadrant-goal',
           'data-goal-display': item.side,
           'text-anchor': item.side === 'left' ? 'start' : 'end',
