@@ -61,6 +61,7 @@
 #matchStatus { color: #d3d8df; font-size: clamp(.75rem, 1.2vw, 1rem); }
 .dartball-play { display: grid; width: min(100%, calc((100vh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; grid-template-columns: 9fr 7fr; grid-template-rows: minmax(0, 1fr); gap: 12px; margin: 10px auto 0; height: auto; min-height: 0; align-items: stretch; }
 .target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
+.target-panel { background: transparent; border-color: transparent; box-shadow: none; }
 .target-panel { overflow: hidden; }
 .target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
 .throw-controls { width: 100%; height: 100%; aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
