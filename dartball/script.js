@@ -428,9 +428,13 @@
       container.replaceChildren();
       const count = team === state.activeTeam ? dartsRemaining : 0;
       const teamX = sideTeam === TEAM.ORANGE ? 0 : 250;
+      const dartWidth = 32;
+      const outerGap = dartWidth;
       for (let index = 0; index < count; index += 1) {
-        const offset = sideTeam === TEAM.ORANGE ? 24 + index * 42 : 226 - index * 42;
-        const dart = svgElement('image', { x: teamX + offset, y: 24, width: 32, height: 32, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
+        const offset = sideTeam === TEAM.ORANGE
+          ? outerGap + index * (dartWidth + 8)
+          : 250 - outerGap - dartWidth - index * (dartWidth + 8);
+        const dart = svgElement('image', { x: teamX + offset, y: outerGap, width: dartWidth, height: dartWidth, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
         dart.setAttribute('aria-hidden', 'true');
         container.appendChild(dart);
       }
