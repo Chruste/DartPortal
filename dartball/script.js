@@ -112,18 +112,14 @@
     if (!state.possession) return `Ball liegt auf ${ballPositionName()}`;
     return `Ballbesitz ${teamName(state.possession)} auf ${ballPositionName()}`;
   }
-  function targetLabel() {
-    if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Bull' : fieldName(state.ballField);
-    return goalName(goalFor(state.activeTeam));
+  function targetLabel(team) {
+    if (state.possession !== team) return state.ballField === 'bull' ? 'Mittelkreis' : fieldName(state.ballField);
+    return goalName(goalFor(team));
   }
   function targetHitCodes() {
     if (state.possession === state.activeTeam) return [`D${goalFor(state.activeTeam)}`];
     if (state.ballField === 'bull') return ['25', 'Bull'];
     return [`s${state.ballField}`, `S${state.ballField}`, `D${state.ballField}`, `T${state.ballField}`];
-  }
-  function targetHint() {
-    if (state.possession !== state.activeTeam) return state.ballField === 'bull' ? 'Ball aufnehmen: Single Bull oder Bull' : `Ball übernehmen: Single, Double oder Triple ${state.ballField}`;
-    return `Tor für ${teamName(state.activeTeam)} · ${goalName(goalFor(state.activeTeam))}`;
   }
 
   function parseHit(raw) {
@@ -372,23 +368,10 @@
     buildDartboard();
     $('orangeScore').textContent = String(state.scores.orange);
     $('blueScore').textContent = String(state.scores.blue);
-    const orangeGoal = goalFor(TEAM.ORANGE);
-    const blueGoal = goalFor(TEAM.BLUE);
-    $('orangeGoalLabel').textContent = `${orangeGoal === 6 ? 'Rechtes' : 'Linkes'} Tor · ${goalName(orangeGoal)}`;
-    $('blueGoalLabel').textContent = `${blueGoal === 6 ? 'Rechtes' : 'Linkes'} Tor · ${goalName(blueGoal)}`;
     $('orangeScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.ORANGE);
     $('blueScorePanel').classList.toggle('team-active', state.activeTeam === TEAM.BLUE);
     $('halfLabel').textContent = state.half === 1 ? 'Halbzeit 1' : 'Halbzeit 2';
-    $('activeTeamLabel').textContent = `${teamName(state.activeTeam)} am Zug`;
-    $('activeTeamLabel').style.color = state.activeTeam === TEAM.ORANGE ? '#ffad5c' : '#70b7ff';
-    $('dartCounter').textContent = state.status === 'playing' || state.status === 'ready' ? `Dart ${Math.min(state.dartInTurn + 1, 3)} / 3` : 'Runde pausiert';
-    $('target').textContent = targetLabel();
-    $('targetHint').textContent = targetHint();
-    const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
-    $('targetCaption').classList.remove('team-orange-target', 'team-blue-target');
-    $('targetCaption').classList.add(activeTeamClass);
-    $('target').classList.remove('team-orange-target', 'team-blue-target');
-    $('target').classList.add(activeTeamClass);
+    renderRemainingDarts();
     $('possessionBanner').textContent = possessionText();
     $('possessionBanner').classList.toggle('orange', state.possession === TEAM.ORANGE);
     $('possessionBanner').classList.toggle('blue', state.possession === TEAM.BLUE);
@@ -421,15 +404,52 @@
       field.setAttribute('aria-disabled', String(throwsDisabled));
       field.setAttribute('tabindex', throwsDisabled ? '-1' : '0');
     });
-    document.querySelector('.miss-hit').disabled = throwsDisabled;
-    $('undoBtn').disabled = archived || undoStack.length === 0;
+    const missDisabled = throwsDisabled;
+    const undoDisabled = archived || undoStack.length === 0;
     $('resetBtn').disabled = archived;
     updateClock();
   }
 
+  function renderRemainingDarts() {
+    const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
+    const teamBySide = state.half === 1
+      ? { left: TEAM.BLUE, right: TEAM.ORANGE }
+      : { left: TEAM.ORANGE, right: TEAM.BLUE };
+    document.querySelectorAll('[data-darts-quadrant]').forEach(container => {
+      const side = container.getAttribute('data-darts-quadrant');
+      const team = teamBySide[side];
+      container.classList.toggle('team-orange', team === TEAM.ORANGE);
+      container.classList.toggle('team-blue', team === TEAM.BLUE);
+      container.classList.toggle('team-active', team === state.activeTeam);
+    });
+    document.querySelectorAll('[data-darts-indicator]').forEach(container => {
+      const side = container.getAttribute('data-darts-indicator');
+      const team = teamBySide[side];
+      container.replaceChildren();
+      const count = team === state.activeTeam ? dartsRemaining : 0;
+      const dartWidth = 32;
+      const outerGap = dartWidth / 4;
+      for (let index = 0; index < count; index += 1) {
+        const x = side === 'left'
+          ? outerGap + index * (dartWidth + 8)
+          : 500 - outerGap - dartWidth - index * (dartWidth + 8);
+        const dart = svgElement('image', { x, y: outerGap, width: dartWidth, height: dartWidth, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
+        dart.setAttribute('aria-hidden', 'true');
+        container.appendChild(dart);
+      }
+      container.setAttribute('aria-label', `${count} verbleibende Darts für ${teamName(team)}`);
+    });
+    document.querySelectorAll('[data-goal-display]').forEach(label => {
+      const side = label.getAttribute('data-goal-display');
+      label.textContent = targetLabel(teamBySide[side]);
+    });
+  }
+
   function setStatus(message, error = false) {
-    $('actionStatus').textContent = message;
-    $('actionStatus').style.color = error ? '#ff8989' : '';
+    const status = $('actionStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.style.color = error ? '#ff8989' : '';
   }
 
   function startClockIfNeeded() {
@@ -690,7 +710,7 @@
     const eventSnapshot = {
       eventNo, eventType, source: eventMeta.source || 'ui',
       playerIndex: activeTeam === TEAM.ORANGE ? 0 : 1,
-      playerName: teamName(activeTeam), targetLabel: targetLabel(),
+      playerName: teamName(activeTeam), targetLabel: targetLabel(activeTeam),
       sectorResult: eventMeta.sectorResult || '', scoreDelta: 0,
       scoreAfter: state.scores[activeTeam],
       detectedAt: eventMeta.detectedAt || new Date().toISOString(),
@@ -907,7 +927,69 @@
     const clip = svgElement('clipPath', { id: 'boardCircleClip' });
     clip.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238 }));
     defs.appendChild(clip);
+    [
+      { id: 'orangeGoalGlow', color: '#f28c28' },
+      { id: 'blueGoalGlow', color: '#2585e8' },
+    ].forEach(({ id, color }) => {
+      const gradient = svgElement('radialGradient', { id, cx: '50%', cy: '50%', r: '50%' });
+      gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '.42' }));
+      gradient.appendChild(svgElement('stop', { offset: '48%', 'stop-color': color, 'stop-opacity': '.18' }));
+      gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0' }));
+      defs.appendChild(gradient);
+    });
     svg.appendChild(defs);
+
+    const appClip = svgElement('clipPath', { id: 'boardContainerClip' });
+    appClip.appendChild(svgElement('rect', { x: 0, y: 0, width: 500, height: 500, rx: 12, ry: 12 }));
+    defs.appendChild(appClip);
+    const quadrants = svgElement('g', { class: 'board-quadrants', 'clip-path': 'url(#boardContainerClip)' });
+    [
+      { x: 0, y: 0, side: 'left', label: 'Darts für linkes Team' },
+      { x: 250, y: 0, side: 'right', label: 'Darts für rechtes Team' },
+      { x: 0, y: 250, action: 'undo', label: 'Rückgängig' },
+      { x: 250, y: 250, action: 'miss', label: 'Fehlwurf' },
+    ].forEach(item => {
+      const group = svgElement('g', {
+        class: item.action ? `board-quadrant board-quadrant-${item.action}` : 'board-quadrant board-quadrant-team',
+        ...(item.action ? { role: 'button', tabindex: '0', 'aria-label': item.label, 'aria-disabled': 'false', 'data-board-action': item.action } : { 'data-darts-quadrant': item.x === 0 ? 'left' : 'right' }),
+      });
+      if (!item.action) {
+        group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
+      }
+      if (item.action) {
+        group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
+        const isMiss = item.action === 'miss';
+        const textX = item.x + (isMiss ? 238 : 12);
+        const text = svgElement('text', {
+          x: textX, y: 470,
+          class: 'board-quadrant-label', 'text-anchor': isMiss ? 'end' : 'start', 'dominant-baseline': 'central',
+          'font-size': '23', 'font-weight': '700',
+        });
+        text.textContent = item.label;
+        group.appendChild(text);
+      } else {
+        const darts = svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.side });
+        group.appendChild(darts);
+        const goalHeading = svgElement('text', {
+          x: item.side === 'left' ? 8 : 492,
+          y: 62,
+          class: 'board-quadrant-goal-heading',
+          'text-anchor': item.side === 'left' ? 'start' : 'end',
+        });
+        goalHeading.textContent = 'Aktuelles Ziel:';
+        group.appendChild(goalHeading);
+        const goalLabel = svgElement('text', {
+          x: item.side === 'left' ? 8 : 492,
+          y: 82,
+          class: 'board-quadrant-goal',
+          'data-goal-display': item.side,
+          'text-anchor': item.side === 'left' ? 'start' : 'end',
+        });
+        group.appendChild(goalLabel);
+      }
+      quadrants.appendChild(group);
+    });
+    svg.appendChild(quadrants);
 
     const surface = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
     surface.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238, class: 'board-back' }));
@@ -920,10 +1002,33 @@
     rings.forEach((ring, index) => addBoardRing(surface, ring, index));
     svg.appendChild(surface);
 
+    const floodlights = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
+    [
+      { goal: goalFor(TEAM.ORANGE), gradient: 'orangeGoalGlow' },
+      { goal: goalFor(TEAM.BLUE), gradient: 'blueGoalGlow' },
+    ].forEach(({ goal, gradient }) => {
+      const point = polarPoint(252, sectorCenterAngle(DARTBOARD_ORDER.indexOf(goal)));
+      floodlights.appendChild(svgElement('circle', { cx: point.x, cy: point.y, r: 210, class: 'goal-floodlight', fill: `url(#${gradient})` }));
+    });
+    svg.appendChild(floodlights);
+
     const targetCodes = new Set(targetHitCodes());
     const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
     const outerBullClass = targetCodes.has('25') ? ` target-highlight ${activeTeamClass}` : '';
     const bullClass = targetCodes.has('Bull') ? ` target-highlight ${activeTeamClass}` : '';
+    quadrants.querySelectorAll('[data-board-action="miss"]').forEach(button => {
+      const disabled = archived || state.timeout || state.awaitingTakeout || state.status === 'half-time' || state.status === 'finished';
+      button.classList.toggle('is-disabled', disabled);
+      button.setAttribute('aria-disabled', String(disabled));
+      button.setAttribute('tabindex', disabled ? '-1' : '0');
+    });
+    quadrants.querySelectorAll('[data-board-action="undo"]').forEach(button => {
+      const disabled = archived || undoStack.length === 0;
+      button.classList.toggle('is-disabled', disabled);
+      button.setAttribute('aria-disabled', String(disabled));
+      button.setAttribute('tabindex', disabled ? '-1' : '0');
+    });
+
     const outerBull = svgElement('circle', { cx: 250, cy: 250, r: 42, class: `board-outer-bull${outerBullClass}`, tabindex: '0', role: 'button', 'aria-label': 'Single Bull 25', 'data-hit': '25' });
     outerBull.appendChild(svgElement('title')).textContent = 'Single Bull · 25';
     svg.appendChild(outerBull);
@@ -937,6 +1042,7 @@
       label.textContent = String(field);
       svg.appendChild(label);
     });
+
 
     let ballX = 250;
     let ballY = 250;
@@ -984,9 +1090,23 @@
     document.addEventListener('keydown', unlockAudio, true);
     buildDartboard();
     $('dartboardSvg').addEventListener('click', event => {
+      const boardAction = event.target.closest('[data-board-action]');
+      if (boardAction) {
+        if (boardAction.dataset.boardAction === 'miss' && boardAction.getAttribute('aria-disabled') !== 'true') processThrow('Miss');
+        if (boardAction.dataset.boardAction === 'undo' && boardAction.getAttribute('aria-disabled') !== 'true') undo();
+        return;
+      }
       if (event.target.matches('[data-number]')) return;
       const field = event.target.closest('[data-hit]');
       if (field && !field.classList.contains('is-disabled')) processThrow(field.dataset.hit);
+    });
+    $('dartboardSvg').addEventListener('keydown', event => {
+      const boardAction = event.target.closest('[data-board-action]');
+      if (boardAction && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        if (boardAction.dataset.boardAction === 'miss' && boardAction.getAttribute('aria-disabled') !== 'true') processThrow('Miss');
+        if (boardAction.dataset.boardAction === 'undo' && boardAction.getAttribute('aria-disabled') !== 'true') undo();
+      }
     });
     $('dartboardSvg').addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-hit]')) {
@@ -994,8 +1114,6 @@
         processThrow(event.target.dataset.hit);
       }
     });
-    document.querySelector('.miss-hit').addEventListener('click', () => processThrow('Miss'));
-    $('undoBtn').addEventListener('click', undo);
     $('timeoutBtn').addEventListener('click', toggleTimeout);
     document.querySelectorAll('[data-time-adjust]').forEach(button => button.addEventListener('click', () => adjustTime(Number(button.dataset.timeAdjust))));
     $('applyTimeAdjustBtn').addEventListener('click', () => {
