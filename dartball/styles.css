@@ -65,6 +65,12 @@
 .throw-controls { width: 100%; height: 100%; aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
 .dartboard-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; background: transparent; }
 .dartboard-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.board-quadrants { pointer-events: none; }
+.board-quadrant { pointer-events: auto; }
+.board-quadrant[data-darts-team] { pointer-events: none; }
+.board-quadrants { pointer-events: none; }
+.board-quadrant { pointer-events: auto; }
+.board-quadrant[data-darts-team] { pointer-events: none; }
 .goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
 .board-back { fill: #101317; stroke: #c8cdd2; stroke-width: 5; }
 .board-wedge { stroke: #080a0c; stroke-width: 1.8; cursor: pointer; transition: filter .12s, opacity .12s; }
@@ -84,13 +90,16 @@
 .board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
-.board-mounted-button { cursor: pointer; outline: none; }
-.board-button-face { fill: #353b45; stroke: #8d98a8; stroke-width: 3; stroke-linejoin: round; transition: fill .12s, stroke .12s, opacity .12s; }
-.board-mounted-button.miss-board-button .board-button-face { fill: #235b45; stroke: #66c69a; }
-.board-mounted-button.undo-board-button .board-button-face { fill: #4a3f26; stroke: #d7b867; }
-.board-button-label { fill: #fff; font: 700 17px Arial, sans-serif; pointer-events: none; }
-.board-mounted-button:hover .board-button-face, .board-mounted-button:focus .board-button-face { fill: #566273; stroke: #fff; }
-.board-mounted-button.is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
+.board-quadrant-face { fill: #1b2028; stroke: #48515e; stroke-width: 2; transition: fill .16s ease, stroke .16s ease, opacity .16s ease; }
+.board-quadrant[data-darts-team="orange"].team-active .board-quadrant-face { fill: #a64e16; stroke: #f28c28; }
+.board-quadrant[data-darts-team="blue"].team-active .board-quadrant-face { fill: #145da0; stroke: #2585e8; }
+.board-quadrant-label { fill: #fff; font: 700 19px Arial, sans-serif; pointer-events: none; }
+.board-quadrant-dart { pointer-events: none; }
+.board-quadrant[data-board-action] { cursor: pointer; outline: none; }
+.board-quadrant[data-board-action]:hover .board-quadrant-face, .board-quadrant[data-board-action]:focus .board-quadrant-face { fill: #394453; stroke: #fff; }
+.board-quadrant[data-board-action="miss"] .board-quadrant-face { fill: #193e31; stroke: #56ae82; }
+.board-quadrant[data-board-action="undo"] .board-quadrant-face { fill: #403821; stroke: #bca453; }
+.board-quadrant[data-board-action].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
 #startNextHalfBtn { background: #185f35; border-color: #51b579; }
 .ticker-panel { display: flex; flex-direction: column; align-self: stretch; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
 .dartball-play > .scoreboard { grid-column: 2; grid-row: 1; align-self: start; height: 62%; min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }

@@ -408,38 +408,30 @@
     });
     const missDisabled = throwsDisabled;
     const undoDisabled = archived || undoStack.length === 0;
-    document.querySelectorAll('[data-board-action="miss"]').forEach(button => {
-      button.classList.toggle('is-disabled', missDisabled);
-      button.setAttribute('aria-disabled', String(missDisabled));
-      button.setAttribute('tabindex', missDisabled ? '-1' : '0');
-    });
-    document.querySelectorAll('[data-board-action="undo"]').forEach(button => {
-      button.classList.toggle('is-disabled', undoDisabled);
-      button.setAttribute('aria-disabled', String(undoDisabled));
-      button.setAttribute('tabindex', undoDisabled ? '-1' : '0');
-    });
     $('resetBtn').disabled = archived;
     updateClock();
   }
 
   function renderRemainingDarts() {
     const dartsRemaining = state.awaitingTakeout ? 0 : Math.max(0, 3 - state.dartInTurn);
-    [
-      { id: 'orangeDarts', team: TEAM.ORANGE },
-      { id: 'blueDarts', team: TEAM.BLUE },
-    ].forEach(({ id, team }) => {
-      const container = $(id);
+    document.querySelectorAll('[data-darts-team]').forEach(container => {
+      const team = container.getAttribute('data-darts-team');
+      container.classList.toggle('team-active', team === state.activeTeam);
+    });
+    document.querySelectorAll('[data-darts-indicator]').forEach(container => {
+      const team = container.getAttribute('data-darts-indicator');
       container.replaceChildren();
       const count = team === state.activeTeam ? dartsRemaining : 0;
+      const teamX = team === TEAM.ORANGE ? 0 : 250;
       for (let index = 0; index < count; index += 1) {
-        const dart = document.createElement('img');
-        dart.src = 'img/dart-symbol.png';
-        dart.alt = '';
+        const dart = svgElement('image', { x: teamX + 70 + index * 42, y: 26, width: 32, height: 32, href: 'img/dart-symbol.png', class: 'board-quadrant-dart', preserveAspectRatio: 'xMidYMid meet' });
         dart.setAttribute('aria-hidden', 'true');
         container.appendChild(dart);
       }
       container.setAttribute('aria-label', `${count} verbleibende Darts für ${teamName(team)}`);
     });
+    $('orangeDarts').replaceChildren();
+    $('blueDarts').replaceChildren();
   }
 
   function setStatus(message, error = false) {
@@ -936,6 +928,29 @@
     });
     svg.appendChild(defs);
 
+    const quadrants = svgElement('g', { class: 'board-quadrants' });
+    [
+      { x: 0, y: 0, team: TEAM.ORANGE, id: 'orangeDarts', label: 'Darts für Team Orange' },
+      { x: 250, y: 0, team: TEAM.BLUE, id: 'blueDarts', label: 'Darts für Team Blau' },
+      { x: 0, y: 250, action: 'miss', label: 'Fehlwurf' },
+      { x: 250, y: 250, action: 'undo', label: 'Rückgängig' },
+    ].forEach(item => {
+      const group = svgElement('g', {
+        class: item.team ? `board-quadrant team-${item.team}` : `board-quadrant board-quadrant-${item.action}`,
+        ...(item.action ? { role: 'button', tabindex: '0', 'aria-label': item.label, 'aria-disabled': 'false', 'data-board-action': item.action } : { 'data-darts-team': item.team }),
+      });
+      group.appendChild(svgElement('rect', { x: item.x, y: item.y, width: 250, height: 250, class: 'board-quadrant-face' }));
+      if (item.team) {
+        group.appendChild(svgElement('g', { class: 'board-quadrant-darts', 'data-darts-indicator': item.team }));
+      } else {
+        const text = svgElement('text', { x: item.x + 125, y: item.y + 125, class: 'board-quadrant-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+        text.textContent = item.label;
+        group.appendChild(text);
+      }
+      quadrants.appendChild(group);
+    });
+    svg.appendChild(quadrants);
+
     const surface = svgElement('g', { 'clip-path': 'url(#boardCircleClip)' });
     surface.appendChild(svgElement('circle', { cx: 250, cy: 250, r: 238, class: 'board-back' }));
     const rings = [
@@ -961,6 +976,19 @@
     const activeTeamClass = state.activeTeam === TEAM.ORANGE ? 'team-orange-target' : 'team-blue-target';
     const outerBullClass = targetCodes.has('25') ? ` target-highlight ${activeTeamClass}` : '';
     const bullClass = targetCodes.has('Bull') ? ` target-highlight ${activeTeamClass}` : '';
+    quadrants.querySelectorAll('[data-board-action="miss"]').forEach(button => {
+      const disabled = archived || state.timeout || state.awaitingTakeout || state.status === 'half-time' || state.status === 'finished';
+      button.classList.toggle('is-disabled', disabled);
+      button.setAttribute('aria-disabled', String(disabled));
+      button.setAttribute('tabindex', disabled ? '-1' : '0');
+    });
+    quadrants.querySelectorAll('[data-board-action="undo"]').forEach(button => {
+      const disabled = archived || undoStack.length === 0;
+      button.classList.toggle('is-disabled', disabled);
+      button.setAttribute('aria-disabled', String(disabled));
+      button.setAttribute('tabindex', disabled ? '-1' : '0');
+    });
+
     const outerBull = svgElement('circle', { cx: 250, cy: 250, r: 42, class: `board-outer-bull${outerBullClass}`, tabindex: '0', role: 'button', 'aria-label': 'Single Bull 25', 'data-hit': '25' });
     outerBull.appendChild(svgElement('title')).textContent = 'Single Bull · 25';
     svg.appendChild(outerBull);
@@ -975,32 +1003,6 @@
       svg.appendChild(label);
     });
 
-    const addBoardButton = (label, path, textX, action) => {
-      const group = svgElement('g', {
-        class: `board-mounted-button ${action}-board-button`,
-        role: 'button',
-        tabindex: '0',
-        'aria-label': label,
-        'aria-disabled': 'false',
-        'data-board-action': action,
-      });
-      group.appendChild(svgElement('path', { d: path, class: 'board-button-face' }));
-      const rotation = action === 'miss' ? `rotate(-24 ${textX} 466)` : `rotate(24 ${textX} 466)`;
-      const text = svgElement('text', { x: textX, y: 466, transform: rotation, class: 'board-button-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
-      if (action === 'undo') {
-        const line1 = svgElement('tspan', { x: textX, dy: '-0.62em' });
-        line1.textContent = 'Letzten Dart';
-        const line2 = svgElement('tspan', { x: textX, dy: '1.25em' });
-        line2.textContent = 'zurücknehmen';
-        text.append(line1, line2);
-      } else {
-        text.textContent = label;
-      }
-      group.appendChild(text);
-      svg.appendChild(group);
-    };
-    addBoardButton('Fehlwurf', 'M8 310 Q8 302 17 304 L35 405 Q41 445 78 457 L157 482 Q169 486 178 477 L190 489 Q193 495 184 495 H28 Q14 495 12 481 Z', 92, 'miss');
-    addBoardButton('Letzten Dart zurücknehmen', 'M492 310 Q492 302 483 304 L465 405 Q459 445 422 457 L343 482 Q331 486 322 477 L310 489 Q307 495 316 495 H472 Q486 495 488 481 Z', 408, 'undo');
 
     let ballX = 250;
     let ballY = 250;
