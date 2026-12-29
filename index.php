@@ -27,6 +27,10 @@ include __DIR__ . '/header.php';
     <img src="/dartball/img/icon-192.png" alt="Dartball">
     <span class="tile-title">Dartball</span>
   </a>
+  <a href="/americanDartball/index.php" class="tile">
+    <span class="tile-icon">🏈</span>
+    <span class="tile-title">American Dartball</span>
+  </a>
   <a href="/turnierplaner/turnierplaner.php" class="tile">
     <span class="tile-icon">🏆</span>
     <span class="tile-title">Turnierplaner</span>

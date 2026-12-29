@@ -1,0 +1,178 @@
+#americanDartballApp {
+  --orange: #f28c28;
+  --blue: #2585e8;
+  --panel: rgba(15, 18, 24, .94);
+  color: #f6f7fb;
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0 16px 20px;
+  font-family: Arial, sans-serif;
+}
+#americanDartballApp * { box-sizing: border-box; }
+.dartball-heading { margin: 10px auto 10px; }
+.dartball-board-status { margin: 0 auto 10px; color: #d3dae3; font-size: .9rem; font-weight: 700; }
+.dartball-heading img { display: block; width: min(60%, 460px); max-height: 100px; object-fit: contain; margin: auto; }
+.dartball-storage { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px auto 14px; }
+.dartball-storage #newGameBtn, .dartball-storage #resetBtn { order: 0; }
+.dartball-storage button, .dartball-saved button, .dartball-play button { color: #fff; background: #303741; border: 1px solid #59616e; border-radius: 6px; padding: 9px 13px; font: inherit; cursor: pointer; }
+.dartball-storage button:hover, .dartball-play button:hover { background: #46505d; }
+#saveStateInfo { flex-basis: 100%; color: #ccc; font-size: .9rem; }
+#saveStateInfo.error { color: #ff8585; }
+.dartball-saved { max-width: 760px; margin: 0 auto 16px; padding: 12px; background: var(--panel); text-align: left; }
+.dartball-saved[hidden] { display: none; }
+.dartball-saved > div { display: flex; gap: 8px; }
+.dartball-saved input, .throw-controls input { min-width: 0; color: white; background: #14171c; border: 1px solid #555e69; border-radius: 5px; padding: 10px; font: inherit; }
+.dartball-saved input { flex: 1; }
+#savedGamesList { list-style: none; padding: 0; margin: 10px 0 0; }
+#savedGamesList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #3e444d; }
+#savedGamesList .save-actions { display: flex; gap: 5px; }
+.scoreboard { height: clamp(190px, 30vh, 310px); min-height: 190px; display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: stretch; background: linear-gradient(110deg, #12151b, #1d222b, #12151b); border: 1px solid #464d58; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 35px #0007; }
+.team-score, .match-clock { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 14px; }
+.team-score { color: #fff; }
+.team-score span { width: 100%; text-align: center; font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 800; letter-spacing: .08em; }
+.team-score strong { font-size: clamp(4rem, 11vw, 8rem); line-height: .96; text-shadow: 0 4px 15px #0008; }
+.team-score small { color: #e2e5e9; font-size: clamp(.72rem, 1vw, 1rem); }
+.remaining-darts { display: flex; min-height: 24px; align-items: center; justify-content: center; gap: 5px; }
+.remaining-darts img { display: block; width: clamp(16px, 2vw, 25px); height: clamp(16px, 2vw, 25px); object-fit: contain; }
+.team-orange, .team-blue { transition: background .2s ease, box-shadow .2s ease; }
+.team-score.team-orange { background: linear-gradient(140deg, #8b430fdd, #c96a1c99); }
+.team-score.team-blue { background: linear-gradient(220deg, #064780dd, #176db3aa); }
+.team-score.team-active.team-orange { box-shadow: inset 0 0 30px #ff9a2c55; }
+.team-score.team-active.team-blue { box-shadow: inset 0 0 30px #2788ea55; }
+.match-clock { border-inline: 1px solid #ffffff20; text-align: center; }
+#halfLabel { font-size: clamp(1rem, 2vw, 1.5rem); font-weight: 700; }
+#clock { font-variant-numeric: tabular-nums; font-size: clamp(3.2rem, 8vw, 6.5rem); font-weight: 900; line-height: 1.05; }
+#clock.clock-warning { animation: clock-red-white-blink var(--clock-blink-duration, 1.2s) steps(1, end) infinite; }
+@keyframes clock-red-white-blink {
+  0%, 49.9% { color: #ff3030; }
+  50%, 100% { color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #clock.clock-warning { animation-duration: 2s; }
+}
+.clock-controls { width: min(100%, 410px); margin-top: 5px; }
+.clock-controls button { border: 1px solid #59616e; border-radius: 5px; color: #fff; background: #303741; cursor: pointer; }
+#timeoutBtn { width: 100%; padding: 5px 10px; font-size: .82rem; font-weight: 800; }
+#timeoutBtn:not(:disabled) { background: #a53d2d; border-color: #e88762; }
+.time-adjust-controls { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.time-adjust-controls button { padding: 3px 7px; font-size: .7rem; }
+.custom-time-adjust { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 5px; font-size: .68rem; }
+.custom-time-adjust input { width: 58px; padding: 3px; border: 1px solid #59616e; border-radius: 4px; color: white; background: #14171c; font: inherit; }
+.custom-time-adjust button { padding: 3px 6px; font-size: .68rem; }
+#matchStatus { color: #d3d8df; font-size: clamp(.75rem, 1.2vw, 1rem); }
+.dartball-play { display: grid; width: min(100%, calc((100vh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; grid-template-columns: 9fr 7fr; grid-template-rows: minmax(0, 1fr); gap: 12px; margin: 10px auto 0; height: auto; min-height: 0; align-items: stretch; }
+.target-panel, .ticker-panel { min-width: 0; background: var(--panel); border: 1px solid #414954; border-radius: 12px; box-shadow: 0 8px 25px #0005; }
+.target-panel { background: transparent; border-color: transparent; box-shadow: none; }
+.target-panel { overflow: hidden; }
+.target-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
+.throw-controls { width: 100%; height: 100%; aspect-ratio: 1; margin: 0 auto; text-align: center; position: relative; }
+.dartboard-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: visible; background: transparent; }
+.dartboard-svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.board-quadrants { pointer-events: none; }
+.board-quadrant { pointer-events: auto; }
+.board-quadrant[data-darts-team] { pointer-events: none; }
+.goal-floodlight { pointer-events: none; mix-blend-mode: screen; }
+.board-back { fill: #101317; stroke: #c8cdd2; stroke-width: 5; }
+.board-wedge { stroke: #080a0c; stroke-width: 1.8; cursor: pointer; transition: filter .12s, opacity .12s; }
+.board-wedge.target-highlight { stroke: #fff; stroke-width: 5; filter: drop-shadow(0 0 5px #fff); }
+.board-wedge.target-highlight.team-orange-target { fill: #f28c28; }
+.board-wedge.target-highlight.team-blue-target { fill: #2585e8; }
+.board-outer-bull.target-highlight, .board-bull.target-highlight { stroke: #fff; stroke-width: 5; filter: drop-shadow(0 0 6px #fff); }
+.board-outer-bull.target-highlight.team-orange-target, .board-bull.target-highlight.team-orange-target { fill: #f28c28; }
+.board-outer-bull.target-highlight.team-blue-target, .board-bull.target-highlight.team-blue-target { fill: #2585e8; }
+.board-wedge:hover:not(.is-disabled), .board-outer-bull:hover:not(.is-disabled), .board-bull:hover:not(.is-disabled) { filter: brightness(1.45); }
+.board-black { fill: #16191d; }
+.board-cream { fill: #ddd6c9; }
+.board-red { fill: #bd292d; }
+.board-green { fill: #16834f; }
+.board-outer-bull { fill: #16834f; stroke: #0a0c0e; stroke-width: 2; cursor: pointer; }
+.board-bull { fill: #bd292d; stroke: #080a0c; stroke-width: 2; cursor: pointer; }
+.board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
+.ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
+.dartboard-svg [data-hit].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
+.board-quadrant-face { fill: #1b2028; stroke: none; stroke-width: 0; transition: fill .16s ease, opacity .16s ease; }
+.board-quadrant[data-darts-quadrant].team-orange.team-active .board-quadrant-face { fill: #a64e16; stroke: #f28c28; }
+.board-quadrant[data-darts-quadrant].team-blue.team-active .board-quadrant-face { fill: #145da0; stroke: #2585e8; }
+.board-quadrant-label { fill: #fff; font: 700 19px Arial, sans-serif; pointer-events: none; }
+.board-quadrant-goal-heading { fill: #fff; font: 600 12px Arial, sans-serif; pointer-events: none; }
+.board-quadrant-goal { fill: #fff; font: 700 13px Arial, sans-serif; pointer-events: none; }
+.board-quadrant-dart { pointer-events: none; }
+.board-quadrant[data-board-action] { cursor: pointer; outline: none; }
+.board-quadrant[data-board-action]:hover .board-quadrant-face, .board-quadrant[data-board-action]:focus .board-quadrant-face { filter: brightness(1.2); }
+.board-quadrant[data-board-action="miss"] .board-quadrant-face { fill: #663337; }
+.board-quadrant[data-board-action="undo"] .board-quadrant-face { fill: #403821; }
+.board-quadrant[data-board-action].is-disabled { opacity: .48; cursor: not-allowed; pointer-events: none; }
+#startNextHalfBtn { background: #185f35; border-color: #51b579; }
+.ticker-panel { display: flex; flex-direction: column; align-self: stretch; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
+.dartball-play > .scoreboard { grid-column: 2; grid-row: 1; align-self: start; height: 62%; min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }
+.dartball-play > .scoreboard .match-clock { grid-column: 1 / -1; grid-row: 1; border-inline: 0; border-bottom: 1px solid #ffffff20; padding: 10px; }
+.dartball-play > .scoreboard #orangeScorePanel { grid-column: 1; grid-row: 2; }
+.dartball-play > .scoreboard #blueScorePanel { grid-column: 2; grid-row: 2; }
+.dartball-play > .ticker-panel { grid-column: 2; grid-row: 1; align-self: end; margin-top: 0; height: 36%; max-height: 36%; }
+.possession-banner { flex: 0 0 auto; padding: 18px 14px; font-size: clamp(1.1rem, 1.8vw, 1.6rem); font-weight: 900; text-align: center; border-bottom: 1px solid #ffffff25; background: #333a45; }
+.adb-mode-controls { display:flex;gap:6px;flex-wrap:wrap;padding:8px;border-top:1px solid #ffffff20; }.adb-mode-controls button { flex:1 1 75px; }.adb-mode-controls button.mode-active { background:#b56a1a;border-color:#f0a45a; }
+.possession-banner.orange { background: linear-gradient(100deg, #a54b0d, #e77a16); }
+.possession-banner.blue { background: linear-gradient(100deg, #084889, #1879d6); }
+.event-ticker { overflow-y: auto; list-style: none; padding: 0 10px; margin: 0; text-align: left; }
+.event-ticker li { padding: 12px 10px; margin: 8px 0; border: 1px solid #ffffff25; border-left: 6px solid #788391; border-radius: 7px; color: #eef1f5; background: #202630; line-height: 1.5; font-size: clamp(.9rem, 1vw, 1.05rem); overflow-wrap: anywhere; }
+.event-ticker li strong { color: white; }
+.event-ticker li .event-time { display: block; margin-top: 4px; color: #c1c9d4; font-size: .76rem; }
+.event-ticker li.team-orange-event { border-left-color: var(--orange); background: linear-gradient(90deg, #7d3b1366, #202630 70%); }
+.event-ticker li.team-blue-event { border-left-color: var(--blue); background: linear-gradient(90deg, #124a8066, #202630 70%); }
+.event-ticker li.goal-orange { border-color: #ef9b4e; }
+.event-ticker li.goal-blue { border-color: #55a9ff; }
+.event-ticker .ticker-empty { color: #9da7b4; text-align: center; }
+.rules-note { display: none; }
+button:disabled { opacity: .48; cursor: not-allowed; }
+@media (orientation: landscape) and (min-width: 781px) {
+  .dartball-play > .scoreboard { height: 64%; }
+  .dartball-play > .ticker-panel { height: 34%; max-height: 34%; }
+  .dartboard-input { inset: 0; width: 100%; height: 100%; }
+  .board-button-label { font-size: 16px; }
+}
+@media (orientation: portrait), (max-width: 780px) {
+  .dartball-play { width: 100%; aspect-ratio: auto; grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; min-height: 0; }
+  .dartball-play > .target-panel { grid-column: 1; grid-row: 1; width: 100%; aspect-ratio: 1; }
+  .dartball-play > .scoreboard { grid-column: 1; grid-row: 2; align-self: stretch; height: 190px; min-height: 170px; grid-template-columns: 1fr 1.05fr 1fr; grid-template-rows: 1fr; }
+  .dartball-play > .scoreboard .match-clock { grid-column: 2; grid-row: 1; border-inline: 1px solid #ffffff20; border-bottom: 0; }
+  .dartball-play > .scoreboard #orangeScorePanel { grid-column: 1; grid-row: 1; }
+  .dartball-play > .scoreboard #blueScorePanel { grid-column: 3; grid-row: 1; }
+  .dartball-play > .ticker-panel { grid-column: 1; grid-row: 3; align-self: stretch; height: 260px; max-height: none; margin-top: 0; }
+}
+@media (max-width: 780px) {
+  #americanDartballApp { padding-inline: 8px; }
+  .dartball-heading img { width: min(78%, 400px); }
+  .scoreboard { height: 190px; grid-template-columns: 1fr 1.05fr 1fr; }
+  .team-score, .match-clock { padding: 8px 4px; }
+  .team-score strong { font-size: clamp(3.2rem, 13vw, 5rem); }
+  .team-score small { max-width: 100px; line-height: 1.2; }
+  .remaining-darts { min-height: 20px; gap: 3px; }
+  .remaining-darts img { width: clamp(13px, 3vw, 19px); height: clamp(13px, 3vw, 19px); }
+  .dartball-play { gap: 10px; }
+  .target-panel { min-height: 0; padding: 8px; }
+  .throw-controls { width: 100%; height: 100%; }
+  .dartboard-input { inset: 0; width: 100%; height: 100%; }
+  .board-button-label { font-size: 15px; }
+  .ticker-panel { min-height: 0; max-height: 100%; }
+}
+@media (max-width: 520px) {
+  .dartball-play { height: auto; min-height: 0; }
+  .target-panel { min-height: 0; padding: 10px; }
+  .dartball-play { margin-top: 10px; }
+  .throw-controls { width: 100%; height: 100%; }
+  .dartboard-input { inset: 0; width: 100%; height: 100%; }
+  .board-button-label { font-size: 14px; }
+  .ticker-panel { height: 320px; min-height: 0; max-height: none; }
+}
+@media (max-width: 420px) {
+  .scoreboard { height: 170px; }
+  .team-score span { font-size: .78rem; }
+  .team-score strong { font-size: 3rem; }
+  .remaining-darts { min-height: 18px; }
+  .remaining-darts img { width: 14px; height: 14px; }
+  #clock { font-size: 2.8rem; }
+  #halfLabel { font-size: .92rem; }
+  .throw-controls { width: 100%; height: 100%; }
+  .dartboard-input { inset: 0; width: 100%; height: 100%; }
+}

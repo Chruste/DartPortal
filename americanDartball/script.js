@@ -1,0 +1,708 @@
+(() => {
+  'use strict';
+
+  const APP = window.AMERICAN_DARTBALL_APP || {};
+  const API = '/cloud-storage.php';
+  const STORAGE_KEY = 'american-dartball:local-state';
+  const TEAM = { ORANGE: 'orange', BLUE: 'blue' };
+  const $ = id => document.getElementById(id);
+  const DARTBOARD_ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+
+  const ROUTES = Object.freeze({
+    11: Object.freeze({ upper:[6,13,4,18,1,20,5,12,9,14,11], lower:[6,10,15,2,17,3,19,7,16,8,11] }),
+    6: Object.freeze({ upper:[11,14,9,12,5,20,1,18,4,13,6], lower:[11,8,16,7,19,3,17,2,15,10,6] })
+  });
+
+  let undoStack = [];
+  let timerHandle = null;
+  let state;
+  let scoliaSocket = null;
+  let lastScoliaDetection = '';
+  let persistQueue = Promise.resolve();
+  let activeSaveId = null;
+  let storageEnabled = false;
+  let archived = false;
+  let savedGames = [];
+
+  function initialState() {
+    return {
+      gameType:'american_dartball', quarter:1, status:'ready', timeout:false,
+      quarterStartedAt:null, timeRemainingMs:15*60*1000,
+      scores:{orange:0,blue:0}, activeTeam:TEAM.ORANGE, possession:TEAM.ORANGE,
+      ballField:'bull', ballPosition:'bull', ballCoordinates:null,
+      attackingGoal:11, lane:'upper', losField:6, losStep:0,
+      down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
+      offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run',
+      defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
+      continuationAllowed:false, continuationRunOnly:false,
+      originalDownPreserved:true, history:[], eventNo:0
+    };
+  }
+
+  function cleanState(raw) {
+    const base = initialState();
+    if (!raw || typeof raw !== 'object') return base;
+    return {
+      ...base, ...raw,
+      quarter:Math.max(1,Math.min(4,Number(raw.quarter)||1)),
+      status:['ready','playing','quarter-end','finished','overtime'].includes(raw.status)?raw.status:'ready',
+      timeRemainingMs:Math.max(0,Math.min(15*60*1000,Number(raw.timeRemainingMs)||15*60*1000)),
+      scores:{orange:Math.max(0,Number(raw.scores?.orange)||0),blue:Math.max(0,Number(raw.scores?.blue)||0)},
+      activeTeam:raw.activeTeam===TEAM.BLUE?TEAM.BLUE:TEAM.ORANGE,
+      possession:raw.possession===TEAM.ORANGE||raw.possession===TEAM.BLUE?raw.possession:null,
+      ballField:raw.ballField=== 'bull' ? 'bull' : (Number.isInteger(Number(raw.ballField)) ? Number(raw.ballField) : 'bull'),
+      ballPosition:typeof raw.ballPosition==='string'?raw.ballPosition:'bull',
+      losField:Number.isInteger(Number(raw.losField))?Number(raw.losField):6,
+      losStep:Math.max(0,Math.min(11,Number(raw.losStep)||0)),
+      down:Math.max(1,Math.min(4,Number(raw.down)||1)),
+      yardsToGo:Math.max(0,Number(raw.yardsToGo)||10),
+      roundDarts:Math.max(0,Math.min(3,Number(raw.roundDarts)||0)),
+      offenseHits:raw.offenseHits&&typeof raw.offenseHits==='object'?raw.offenseHits:{},
+      history:Array.isArray(raw.history)?raw.history.slice(-200):[],
+      eventNo:Math.max(0,Number(raw.eventNo)||0)
+    };
+  }
+
+  function snapshot() {
+    undoStack.push(JSON.stringify(state));
+    if (undoStack.length>100) undoStack.shift();
+  }
+
+  function teamName(team) { return team===TEAM.ORANGE?'Team Orange':'Team Blau'; }
+  function fieldName(field) { return field==='bull'?'Bullseye':String(field); }
+  function addHistory(text,type='event',team=state.activeTeam) {
+    state.eventNo++;
+    state.history.unshift({no:state.eventNo,text,type,team,at:new Date().toISOString()});
+    state.history=state.history.slice(0,200);
+  }
+
+  function remainingMs() {
+    if (state.status==='quarter-end'||state.status==='finished'||state.timeout||!state.quarterStartedAt) return state.timeRemainingMs;
+    const elapsed=Date.now()-Date.parse(state.quarterStartedAt);
+    return state.timeRemainingMs-Math.max(0,elapsed)*2;
+  }
+
+  function checkpointClock() {
+    if (state.status==='playing'&&!state.timeout&&state.quarterStartedAt) {
+      state.timeRemainingMs=remainingMs();
+      state.quarterStartedAt=new Date().toISOString();
+    }
+  }
+
+  function startClock() {
+    if (state.status==='ready') state.status='playing';
+    if (state.status==='playing'&&!state.timeout&&!state.quarterStartedAt) {
+      state.quarterStartedAt=new Date().toISOString();
+    }
+  }
+
+  function stopClock() {
+    if (state.status==='playing'&&state.quarterStartedAt) state.timeRemainingMs=remainingMs();
+    state.quarterStartedAt=null;
+  }
+
+  function parseHit(raw) {
+    const original=String(raw||'').trim().toUpperCase().replace(/\s+/g,'');
+    if (!original||['MISS','M','NONE','0'].includes(original)) return {kind:'miss',marker:0,label:'Miss'};
+    if (['BULL','DBULL','BULLSEYE','50'].includes(original)) return {kind:'bull',field:'bull',marker:2,label:'Bull'};
+    if (['25','SBULL','S25','SINGLEBULL'].includes(original)) return {kind:'bull',field:'bull',marker:1,label:'25'};
+    const match=original.match(/^([SDT]?)(20|1[0-9]|[1-9])$/);
+    if (!match) return null;
+    const multiplier=match[1]||'S';
+    const markers={S:1,D:2,T:3}[multiplier]||1;
+    return {kind:'number',field:Number(match[2]),multiplier,marker:markers,label:`${multiplier}${match[2]}`};
+  }
+
+  function getStep(field,lane=null) {
+    if (field==='bull') return 11;
+    const goal=state.attackingGoal;
+    const routeLane=lane||state.lane;
+    const index=ROUTES[goal][routeLane].indexOf(field);
+    return index>=0?index:-1;
+  }
+
+  function routeFields(lane=state.lane) {
+    const route=ROUTES[state.attackingGoal][lane];
+    const index=route.indexOf(state.losField);
+    return index>=0?route.slice(index+1):[];
+  }
+
+  function markerCountOn(hitMap,field) {
+    return Number(hitMap[field]||0);
+  }
+
+  function resetRound() {
+    state.roundDarts=0;
+    state.offenseHits={};
+    state.offenseMarkerCount=0;
+    state.offenseTarget=null;
+    state.defenseMarkerCount=0;
+  }
+
+  function setBallField(field,position=field==='bull'?'bull':`S${field}`) {
+    state.ballField=field;
+    state.ballPosition=position;
+  }
+
+  function addMarker(hit) {
+    const key=hit.kind==='bull'?'bull':String(hit.field);
+    state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+    state.offenseMarkerCount+=hit.marker;
+  }
+
+  function evaluateRun() {
+    const route=routeFields(state.lane);
+    let prefix=[];
+    for (const field of route) {
+      if (markerCountOn(state.offenseHits,field)>0) prefix.push(field);
+      else break;
+    }
+    if (prefix.length===0) {
+      const losMarkers=markerCountOn(state.offenseHits,state.losField);
+      if (losMarkers>0) return {valid:true,target:state.losField,markers:losMarkers,losOnly:true,step:state.losStep};
+      return {valid:false,target:state.losField,markers:0,step:state.losStep};
+    }
+    let ownMarkers=0;
+    let totalPrefix=0;
+    for (const field of prefix) totalPrefix+=markerCountOn(state.offenseHits,field);
+    for (const field of prefix) {
+      const fieldMarkers=markerCountOn(state.offenseHits,field);
+      ownMarkers+=fieldMarkers;
+    }
+    const target=prefix[prefix.length-1];
+    const required=prefix.length;
+    const extras=Math.max(0,totalPrefix-required);
+    const targetMarkers=markerCountOn(state.offenseHits,target)+extras;
+    return {valid:true,target,markers:targetMarkers,step:state.losStep+prefix.length,extras};
+  }
+
+  function evaluatePass() {
+    if (!markerCountOn(state.offenseHits,state.losField)) return {valid:false,target:state.losField,markers:0,step:state.losStep};
+    let target=null;
+    let targetStep=-1;
+    for (const key of Object.keys(state.offenseHits)) {
+      if (key==='bull') {
+        if (11>targetStep) { target='bull'; targetStep=11; }
+      } else {
+        const field=Number(key);
+        if (!Number.isInteger(field)) continue;
+        const upper=ROUTES[state.attackingGoal].upper.indexOf(field);
+        const lower=ROUTES[state.attackingGoal].lower.indexOf(field);
+        const step=Math.max(upper,lower);
+        if (step>state.losStep&&step>targetStep) { target=field; targetStep=step; }
+      }
+    }
+    if (!target) return {valid:false,target:state.losField,markers:0,step:state.losStep};
+    const own=markerCountOn(state.offenseHits,target);
+    const losOwn=markerCountOn(state.offenseHits,state.losField);
+    const thirdMarkers=state.offenseMarkerCount-losOwn-(target==='bull'?0:own);
+    const markers=own+Math.max(0,losOwn-1)+Math.max(0,thirdMarkers);
+    return {valid:true,target,markers,step:targetStep};
+  }
+
+  function setPassLane(field) {
+    if (field==='bull') return;
+    if (ROUTES[state.attackingGoal].upper.includes(field)) {
+      const up=ROUTES[state.attackingGoal].upper.indexOf(field);
+      const down=ROUTES[state.attackingGoal].lower.indexOf(field);
+      if (down>=0&&down===up) state.lane='upper';
+      else state.lane='upper';
+    }
+  }
+
+  function processOffenseHit(hit) {
+    if (hit.kind==='miss') return;
+    addMarker(hit);
+  }
+
+  function finishOffenseRound() {
+    state.originalOffenseType=state.mode==='pass'?'pass':'run';
+    const result=state.mode==='pass'?evaluatePass():evaluateRun();
+    state.offenseTarget=result.target;
+    state.offenseMarkerCount=result.markers;
+    if (!result.valid) {
+      addHistory('Ungültiges Trefferbild. Die Defense wirft auf die Line of Scrimmage.', 'loss', state.activeTeam);
+      setBallField(state.losField,`S${state.losField}`);
+      stopClock();
+    } else {
+      setBallField(result.target,result.target==='bull'?'bull':`S${result.target}`);
+      if (result.target!=='bull') setPassLane(result.target);
+      addHistory(`${state.mode==='pass'?'Pass':'Lauf'} erreicht ${fieldName(result.target)} mit ${result.markers} Markern.`, 'play', state.activeTeam);
+    }
+    state.phase='defense';
+    state.mode='defense';
+    state.roundDarts=0;
+  }
+
+  function processDefenseHit(hit) {
+    if (hit.kind==='miss') return;
+    if (hit.field===state.ballField|| (hit.kind==='bull'&&state.ballField==='bull')) {
+      state.defenseMarkerCount+=hit.marker;
+    }
+  }
+
+  function finishDefenseRound() {
+    const target=state.ballField;
+    const offenseMarkers=state.offenseMarkerCount;
+
+    if (state.defenseMarkerCount===0) {
+      const originalValid=state.offenseTarget!=null&&state.offenseMarkerCount>0;
+      state.continuationAllowed=true;
+      state.continuationRunOnly=originalValid||state.originalOffenseType==='run';
+      state.phase='continuation';
+      state.mode='run';
+      resetRound();
+      addHistory(`Die Defense setzt keinen Marker auf ${fieldName(target)}. 3-Dart-Fortsetzung beginnt auf ${fieldName(target)}.`, 'continuation', state.activeTeam);
+      setBallField(target,target==='bull'?'bull':`S${target}`);
+      return;
+    }
+
+    if (offenseMarkers>=5&&state.defenseMarkerCount>=offenseMarkers) {
+      state.phase='bigplay';
+      state.bigPlayTarget=target;
+      state.bigPlayMarkers=offenseMarkers;
+      state.roundDarts=0;
+      addHistory(`Big-Play-Duell auf ${fieldName(target)} beginnt.`, 'bigplay', state.activeTeam);
+      return;
+    }
+
+    if (state.defenseMarkerCount>=offenseMarkers) {
+      consumeDown(`Die Defense gleicht mit ${state.defenseMarkerCount} Markern aus. Kein Raumgewinn.`);
+      return;
+    }
+
+    applyGain(state.offenseTarget,offenseMarkers);
+  }
+
+  function processBigPlayHit(hit) {
+    if (hit.kind==='miss') return;
+    if (hit.field===state.bigPlayTarget||(hit.kind==='bull'&&state.bigPlayTarget==='bull')) {
+      state.defenseMarkerCount+=hit.marker;
+    }
+  }
+
+  function finishBigPlayRound() {
+    const team=state.activeTeam;
+    const defense=team===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    if (state.defenseMarkerCount<state.bigPlayMarkers) {
+      addHistory(`${teamName(team)} gewinnt das Big Play auf ${fieldName(state.bigPlayTarget)}.`, 'bigplay', team);
+      state.possession=team;
+      state.phase='continuation';
+      state.continuationRunOnly=true;
+      resetRound();
+      state.phase='continuation';
+      setBallField(state.bigPlayTarget,state.bigPlayTarget==='bull'?'bull':`S${state.bigPlayTarget}`);
+    } else {
+      addHistory(`${teamName(defense)} gewinnt das Big Play und übernimmt den Ball.`, 'turnover', defense);
+      state.possession=defense;
+      state.activeTeam=defense;
+      resetDownForNewPossession(state.bigPlayTarget);
+      state.phase='regular';
+      state.mode='run';
+    }
+  }
+
+  function resetDownForNewPossession(field) {
+    state.losField=field;
+    state.losStep=getStep(field);
+    state.down=1;
+    state.yardsToGo=10;
+    setBallField(field,field==='bull'?'bull':`S${field}`);
+  }
+
+  function consumeDown(message) {
+    stopClock();
+    addHistory(message,'down',state.activeTeam);
+    if (state.down>=4) {
+      const defense=state.activeTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+      state.possession=defense;
+      state.activeTeam=defense;
+      state.down=1;
+      state.yardsToGo=10;
+      addHistory(`Turn-Over: ${teamName(defense)} übernimmt den Ball auf ${fieldName(state.losField)}.`, 'turnover', defense);
+    } else {
+      state.down++;
+      state.yardsToGo=10;
+    }
+    resetRound();
+    state.phase='regular';
+    state.mode='run';
+  }
+
+  function applyGain(target,markers) {
+    const step=target==='bull'?11:getStep(target);
+    if (step>state.losStep) {
+      const gain=step-state.losStep;
+      state.losField=target;
+      state.losStep=step;
+      if (target==='bull') {
+        state.scores[state.activeTeam]+=6;
+        addHistory(`Touchdown für ${teamName(state.activeTeam)}: 6 Punkte.`, 'score', state.activeTeam);
+        stopClock();
+        state.phase='extra';
+        state.possession=null;
+        return;
+      }
+      state.yardsToGo=Math.max(0,10-gain*10);
+      state.down=1;
+      state.yardsToGo=10;
+      addHistory(`${teamName(state.activeTeam)} erzielt Raumgewinn bis ${fieldName(target)} und bekommt ein neues First Down.`, 'gain', state.activeTeam);
+    } else {
+      consumeDown('Kein Raumgewinn. Das Down wird verbraucht.');
+      return;
+    }
+    resetRound();
+    state.phase='regular';
+    state.mode='run';
+  }
+
+  function finishContinuation() {
+    const result=state.mode==='pass'?evaluatePass():evaluateRun();
+    if (!result.valid) {
+      consumeDown('Die Fortsetzung erzielt keinen gültigen Raumgewinn.');
+      return;
+    }
+    applyGain(result.target,result.markers);
+  }
+
+  function processThrow(raw,eventMeta={}) {
+    if (archived||state.timeout||['quarter-end','finished'].includes(state.status)) return false;
+    const hit=parseHit(raw);
+    if (!hit) return false;
+    snapshot();
+    const manual=eventMeta.source!=='scolia_ws';
+    startClock();
+
+    if (state.phase==='coin'||state.phase==='kickoff') {
+      if (hit.kind==='miss') return false;
+      if (!state.offenseHits[state.mode]) state.offenseHits[state.mode]={};
+      const key=hit.kind==='bull'?'bull':String(hit.field);
+      state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishKickoff();
+      return true;
+    }
+
+    if (state.phase==='regular'||state.phase==='continuation') {
+      if (state.phase==='continuation') {
+        if (hit.kind!=='miss') addMarker(hit);
+        state.roundDarts++;
+        if (state.roundDarts>=3) finishContinuation();
+        return true;
+      }
+      if (state.phase==='regular') {
+        processOffenseHit(hit);
+        state.roundDarts++;
+        if (state.roundDarts>=3) finishOffenseRound();
+        return true;
+      }
+    }
+
+    if (state.phase==='defense') {
+      processDefenseHit(hit);
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishDefenseRound();
+      return true;
+    }
+
+    if (state.phase==='bigplay') {
+      processBigPlayHit(hit);
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishBigPlayRound();
+      return true;
+    }
+
+    if (state.phase==='fieldgoal') {
+      if (hit.field===20) state.offenseMarkerCount+=hit.kind==='bull'?0:hit.marker;
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishFieldGoal();
+      return true;
+    }
+
+    if (state.phase==='pat'||state.phase==='2pc') {
+      processOffenseHit(hit);
+      state.roundDarts++;
+      if (state.roundDarts>=3) {
+        if (state.phase==='2pc') evaluatePass();
+        finishExtraPoint();
+      }
+      return true;
+    }
+
+    return true;
+  }
+
+  function finishKickoff() {
+    let target=null,max=-1,last=null;
+    for (const key of Object.keys(state.offenseHits)) {
+      const markers=Number(state.offenseHits[key]||0);
+      if (markers>max) { max=markers; target=key==='bull'?'bull':Number(key); }
+    }
+    if (target==='bull') {
+      const returnTeam=state.possession;
+      const field=state.attackingGoal===11?4:9;
+      setBallField(field,`S${field}`);
+      state.losField=field;
+      state.losStep=getStep(field);
+      state.possession=returnTeam;
+      state.activeTeam=returnTeam;
+      state.down=1;
+      addHistory(`Touchback. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
+    } else if (target) {
+      state.losField=target;
+      state.losStep=getStep(target);
+      setBallField(target,`S${target}`);
+      state.possession=state.possession===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+      state.activeTeam=state.possession;
+      state.down=1;
+      addHistory(`Kickoff landet auf ${fieldName(target)}.`, 'kickoff', state.activeTeam);
+    }
+    resetRound();
+    state.phase='regular';
+    state.mode='run';
+  }
+
+  function finishFieldGoal() {
+    const distance=10-state.losStep;
+    const needed=distance<=2?1:distance<=4?2:distance<=6?3:99;
+    const successful=needed<99&&state.offenseMarkerCount>=needed;
+    if (successful) {
+      state.scores[state.activeTeam]+=3;
+      addHistory(`Field Goal erfolgreich: 3 Punkte für ${teamName(state.activeTeam)}.`, 'score', state.activeTeam);
+      const kicker=state.activeTeam;
+      state.possession=kicker===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+      state.activeTeam=state.possession;
+    } else {
+      const defense=state.activeTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+      state.possession=defense;
+      state.activeTeam=defense;
+      addHistory('Field Goal verfehlt. Turn-Over an der bisherigen Line of Scrimmage.', 'turnover', defense);
+    }
+    resetDownForNewPossession(state.losField);
+    resetRound();
+    state.phase='regular';
+  }
+
+  function finishExtraPoint() {
+    const result=state.mode==='pass'?evaluatePass():evaluateRun();
+    if (result.valid&&result.target==='bull') {
+      if (state.phase==='2pc') state.scores[state.activeTeam]+=2;
+      else state.scores[state.activeTeam]+=1;
+    }
+    const touchdownTeam=state.activeTeam;
+    state.possession=touchdownTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    state.activeTeam=state.possession;
+    resetDownForNewPossession(state.attackingGoal===11?6:11);
+    resetRound();
+    state.phase='kickoff';
+  }
+
+  function coinFlip() {
+    snapshot();
+    const winner=Math.random()<0.5?TEAM.ORANGE:TEAM.BLUE;
+    const receiver=window.confirm(`${teamName(winner)} gewinnt den Münzwurf. Empfängt ${teamName(winner)} den Opening-Kickoff?`)?winner:(winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE);
+    state.possession=receiver;
+    state.activeTeam=receiver===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    resetRound();
+    state.phase='kickoff';
+    state.mode='kickoff';
+    state.attackingGoal=receiver===TEAM.ORANGE?11:6;
+    state.lane='upper';
+    state.losField=state.attackingGoal===11?6:11;
+    state.losStep=0;
+    setBallField(state.losField,`S${state.losField}`);
+    addHistory(`${teamName(winner)} gewinnt den Münzwurf. ${teamName(receiver)} erhält den Kickoff.`, 'coin', winner);
+  }
+
+  function setMode(mode) {
+    if (state.phase==='coin'&&mode==='kickoff') { coinFlip(); return; }
+    if (mode==='defense') {
+      if (state.phase==='regular') {
+        state.phase='defense';
+        resetRound();
+        state.mode='defense';
+      }
+      return;
+    }
+    if (state.phase==='regular'||state.phase==='continuation') {
+      if (mode==='run'||mode==='pass') {
+        state.mode=mode;
+        resetRound();
+        addHistory(`${teamName(state.activeTeam)} wählt ${mode==='run'?'Lauf':'Pass'}.`, 'mode', state.activeTeam);
+      }
+    }
+    if (mode==='fieldGoal') {
+      state.phase='fieldgoal';
+      state.mode='fieldgoal';
+      resetRound();
+      state.offenseMarkerCount=0;
+    }
+    if (mode==='kickoff'||mode==='punt') {
+      state.phase='kickoff';
+      state.mode='kickoff';
+      resetRound();
+    }
+    if (mode==='pat'||mode==='2pc') {
+      state.phase=mode;
+      state.mode=mode==='pat'?'fieldgoal':'pass';
+      resetRound();
+      state.losField=state.attackingGoal===11?11:6;
+      state.losStep=10;
+    }
+    render();
+  }
+
+  function toggleTimeout() {
+    if (state.status!=='playing') return;
+    checkpointClock();
+    state.timeout=!state.timeout;
+    state.quarterStartedAt=state.timeout?null:new Date().toISOString();
+  }
+
+  function adjustTime(seconds) {
+    checkpointClock();
+    state.timeRemainingMs=Math.max(0,Math.min(15*60*1000,state.timeRemainingMs+seconds*1000));
+    render();
+  }
+
+  function updateClock() {
+    if (state.status!=='playing'||state.timeout) return;
+    const ms=remainingMs();
+    if (ms<=0) {
+      state.timeRemainingMs=0;
+      if (state.quarter<4) {
+        state.status='quarter-end';
+        state.quarterStartedAt=null;
+        addHistory(`Quarter ${state.quarter} beendet.`, 'quarter');
+      } else {
+        state.status='finished';
+        state.quarterStartedAt=null;
+        addHistory('Spielzeit beendet.', 'finished');
+      }
+      render();
+    } else {
+      renderClock();
+    }
+  }
+
+  function renderClock() {
+    const ms=Math.max(0,remainingMs());
+    const totalSeconds=Math.ceil(ms/1000);
+    const minutes=Math.floor(totalSeconds/60);
+    const seconds=totalSeconds%60;
+    if ($('clock')) $('clock').textContent=`${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+  }
+
+  function possessionText() {
+    if (!state.possession) return `Ball auf ${fieldName(state.ballField)}`;
+    return `Ballbesitz ${teamName(state.possession)} auf ${fieldName(state.ballField)} · ${state.down}. Down`;
+  }
+
+  function buildDartboard() {
+    const svg=$('dartboardSvg');
+    if (!svg) return;
+    svg.replaceChildren();
+    const ns='http://www.w3.org/2000/svg';
+    const el=(tag,attrs={})=>{const node=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));return node;};
+    const polar=(radius,index)=>{const angle=index*18*Math.PI/180;return{x:250+radius*Math.sin(angle),y:250-radius*Math.cos(angle)};};
+    svg.appendChild(el('circle',{cx:250,cy:250,r:238,fill:'#101317',stroke:'#c8cdd2','stroke-width':5}));
+    const rings=[{r:196,outer:224,m:'D',cls:['board-red','board-green']},{r:132,outer:196,m:'S',cls:['board-black','board-cream']},{r:96,outer:132,m:'T',cls:['board-red','board-green']},{r:42,outer:96,m:'s',cls:['board-black','board-cream']}];
+    rings.forEach((ring,ri)=>DARTBOARD_ORDER.forEach((field,i)=>{
+      const a1=i*18-9*Math.PI/180,a2=i*18+9*Math.PI/180;
+      const p=(rad,a)=>({x:250+rad*Math.sin(a),y:250-rad*Math.cos(a)});
+      const o1=p(ring.outer,a1),o2=p(ring.outer,a2),i2=p(ring.r, a2),i1=p(ring.r,a1);
+      const d=`M ${o1.x} ${o1.y} A ${ring.outer} ${ring.outer} 0 0 1 ${o2.x} ${o2.y} L ${i2.x} ${i2.y} A ${ring.r} ${ring.r} 0 0 0 ${i1.x} ${i1.y} Z`;
+      const path=el('path',{d,class:`board-wedge ${ring.cls[i%2]}`,'data-hit':ring.m+field,'tabindex':'0',role:'button'});
+      svg.appendChild(path);
+    }));
+    svg.appendChild(el('circle',{cx:250,cy:250,r:42,fill:'#16834f','data-hit':'25',tabindex:'0',role:'button'}));
+    svg.appendChild(el('circle',{cx:250,cy:250,r:18,fill:'#bd292d','data-hit':'Bull',tabindex:'0',role:'button'}));
+
+    let ballX=250,ballY=250;
+    if (state.ballPosition==='25') { ballX=250; ballY=220; }
+    else if (state.ballPosition==='bull') { ballX=250; ballY=250; }
+    else if (state.ballField!=='bull') {
+      const index=DARTBOARD_ORDER.indexOf(Number(state.ballField));
+      if (index>=0) { const p=polar(164,index); ballX=p.x; ballY=p.y; }
+    }
+    const marker=el('text',{x:ballX,y:ballY,class:'ball-marker','text-anchor':'middle','dominant-baseline':'central','aria-label':'American Football auf der Ballposition'});
+    marker.textContent='🏈';
+    svg.appendChild(marker);
+  }
+
+  function render() {
+    if ($('halfLabel')) $('halfLabel').textContent=`Quarter ${state.quarter}`;
+    if ($('orangeScore')) $('orangeScore').textContent=String(state.scores.orange);
+    if ($('blueScore')) $('blueScore').textContent=String(state.scores.blue);
+    if ($('orangeScorePanel')) $('orangeScorePanel').classList.toggle('team-active',state.activeTeam===TEAM.ORANGE);
+    if ($('blueScorePanel')) $('blueScorePanel').classList.toggle('team-active',state.activeTeam===TEAM.BLUE);
+    if ($('possessionBanner')) $('possessionBanner').textContent=possessionText();
+    if ($('matchStatus')) $('matchStatus').textContent=state.timeout?'TIMEOUT · Uhr angehalten':state.phase==='coin'?'Münzwurf':state.phase==='kickoff'?'Kickoff':state.phase==='defense'?'Defense wirft':state.phase==='bigplay'?'Big-Play-Duell':state.phase==='continuation'?'Fortsetzung':state.phase==='fieldgoal'?'Field Goal':`${state.mode==='pass'?'Pass':'Lauf'}${state.roundDarts?' · Dart '+(state.roundDarts+1):''}`;
+    renderClock();
+    const ticker=$('eventTicker');
+    if (ticker) {
+      ticker.replaceChildren();
+      if (!state.history.length) { const li=document.createElement('li');li.className='ticker-empty';li.textContent='Der Spielverlauf erscheint hier.';ticker.appendChild(li); }
+      else state.history.forEach(entry=>{const li=document.createElement('li');li.textContent=entry.text;ticker.appendChild(li);});
+    }
+    document.querySelectorAll('[data-game-mode]').forEach(button=>button.classList.toggle('mode-active',button.dataset.gameMode===state.mode));
+    buildDartboard();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    state=cleanState(JSON.parse(undoStack.pop()));
+    render();
+  }
+
+  function persistLocal() { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(_) {} }
+
+  function bind() {
+    $('dartboardSvg')?.addEventListener('click',event=>{
+      const field=event.target.closest('[data-hit]');
+      if (field) processThrow(field.dataset.hit,{source:'ui'});
+    });
+    document.querySelectorAll('[data-game-mode]').forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.gameMode)));
+    $('timeoutBtn')?.addEventListener('click',toggleTimeout);
+    document.querySelectorAll('[data-time-adjust]').forEach(button=>button.addEventListener('click',()=>adjustTime(Number(button.dataset.timeAdjust))));
+    $('applyTimeAdjustBtn')?.addEventListener('click',()=>adjustTime(Number($('customTimeAdjust').value)||0));
+    $('resetBtn')?.addEventListener('click',()=>{state=initialState();undoStack=[];addHistory('Neues Spiel bereit. Münzwurf erforderlich.','period');render();});
+    $('coinFlipBtn')?.addEventListener('click',coinFlip);
+  }
+
+  function initAmericanDartballScolia() {
+    const status=$('status');
+    const serialNumber=window.SCOLIA_CONFIG?.serialNumber;
+    const accessToken=window.SCOLIA_CONFIG?.accessToken;
+    if (!serialNumber||!accessToken) { if(status)status.textContent='Board-Status: Keine Scolia-Konfiguration';return; }
+    try {
+      scoliaSocket=new WebSocket(`wss://game.scoliadarts.com/api/v1/social?serialNumber=${encodeURIComponent(serialNumber)}&accessToken=${encodeURIComponent(accessToken)}`);
+      scoliaSocket.onopen=()=>{if(status)status.textContent='Board-Status: Ready';};
+      scoliaSocket.onclose=()=>{if(status)status.textContent='Board-Status: Offline';};
+      scoliaSocket.onerror=()=>{if(status)status.textContent='Board-Status: Fehler';};
+      scoliaSocket.onmessage=event=>{
+        try {
+          const message=JSON.parse(event.data);
+          const payload=message.payload&&typeof message.payload==='object'?message.payload:message;
+          const sector=String(payload.sector||payload.sectorResult||'').trim();
+          if (!sector)return;
+          const detectionId=String(payload.detectionId||payload.detectionTime||sector);
+          if(detectionId&&detectionId===lastScoliaDetection)return;
+          lastScoliaDetection=detectionId;
+          const raw=payload.bounceout?'Miss':sector;
+          processThrow(raw,{source:'scolia_ws',coordinates:Array.isArray(payload.coordinates)?payload.coordinates:null});
+        } catch(error){console.error(error);}
+      };
+    } catch(error){console.error(error);if(status)status.textContent='Board-Status: Fehler';}
+  }
+
+  function init() {
+    try { state=cleanState(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')); } catch(_) { state=initialState(); }
+    if (!state.history.length) addHistory('Neues Spiel bereit. Münzwurf erforderlich.','period');
+    bind();render();
+    timerHandle=setInterval(updateClock,250);
+  }
+
+  window.initAmericanDartballScolia=initAmericanDartballScolia;
+  document.addEventListener('DOMContentLoaded',init,{once:true});
+})();

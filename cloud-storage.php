@@ -49,6 +49,13 @@ function portal_cloud_storage_config(string $gameType): array
             'defaultSaveName' => 'Dartball',
             'participantFields' => ['currentTargetIndex', 'currentTotalScore'],
         ],
+        'american_dartball' => [
+            'sessions' => 'american_dartball_sessions',
+            'participants' => 'american_dartball_session_participants',
+            'events' => 'american_dartball_events',
+            'defaultSaveName' => 'American Dartball',
+            'participantFields' => ['currentTargetIndex', 'currentTotalScore'],
+        ],
         'darts501' => [
             'sessions' => 'darts501_sessions',
             'participants' => 'darts501_session_participants',

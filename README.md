@@ -17,6 +17,7 @@ Die Anwendung besteht aus klassischem **PHP + MySQL + Vanilla JS/CSS** ohne Buil
 - **Archivieren / Schreibschutz** für gespeicherte Spielstände
 - **Profil & Freunde** inklusive Freundschaftsverwaltung
 - **Dartball** mit Halbzeiten, Ballbesitz, Toren und Cloud-Spielständen
+- **American Dartball** als separates Football-Regelspiel mit vier Quartern, Downs und Cloud-Spielständen
 - **Turnierplaner** als separates Tool (aktuell noch Platzhalter)
 - **PWA-/Service-Worker-Cache** für schnellere Ladezeiten
 
@@ -191,7 +192,7 @@ Die Spiel-Module unterstützen:
 Die zugehörige Server-API liegt in:
 
 - `cloud-storage.php` — Generische Multiplayer-Speicher-API für Spielstände
-  - Unterstützt Shanghai 21, Shanghai 42, Angeln, Dartball und klassisches 501 Darts
+  - Unterstützt Shanghai 21, Shanghai 42, Angeln, Dartball, American Dartball und klassisches 501 Darts
   - Verwaltet Sessions, Participants, Events
   - Handling von Freundes-Einladungen
 - `shanghai-storage.php` — Wrapper für Backward-Kompatibilität (leitet zu cloud-storage.php)

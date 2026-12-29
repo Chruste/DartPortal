@@ -1,6 +1,6 @@
 # American Dartball
 
-## Regelwerk Version 1.1
+## Regelwerk Version 1.2
 
 # Einleitung
 
@@ -32,6 +32,7 @@ Nach jedem Quarter wird die Uhr ebenfalls automatisch angehalten und ein Seitenw
 
 * Die Spielzeit läuft in **doppelter Geschwindigkeit**: 1 Sekunde in der Realität entspricht 2 Sekunden im Spiel
 * Alle **erfolgreichen Spielzüge** lassen die Uhr normalerweise weiterlaufen, auch nach einem Big Play
+* Eine 0-Marker-Fortsetzung nach einem gescheiterten Defense-Spielzug lässt die Uhr wie bei einem erfolgreichen Lauf weiterlaufen
 * Ein Spielzug ohne gültiges Trefferbild (Loss of Down) stoppt immer die Uhr
 * Die Uhr kann auch **während eines gültigen Spielzugs** gestoppt werden: Wirft die Offense nur einen oder zwei Darts auf Felder der Dartscheibe und die übrigen Darts in den „Miss"-Bereich außerhalb der Felder, oder werden gar nicht erst alle drei Darts geworfen, symbolisiert das ein absichtliches **Run out of Bounds**
 * **Timeouts** dürfen von **beiden Teams** während der offensiven Spielzüge bzw. der Big-Play-Fortsetzungen genommen werden. Auch die Defense kann damit die Uhr stoppen, wenn die Offense im Ballbesitz ist und Zeitspiel begeht
@@ -39,7 +40,8 @@ Nach jedem Quarter wird die Uhr ebenfalls automatisch angehalten und ein Seitenw
 # Over Time
 
 * Bei Gleichstand nach Quarter 4 geht es in die **Over Time**
-* Es gibt einen **neuen Coin Toss**, und es gelten die **Regeln des realen Football**
+* Es gibt einen **neuen Coin Toss**. Der Münzwurfgewinner entscheidet wie vor dem Spiel, ob sein Team den Kickoff empfängt oder selbst kickt
+* Die Over-Time beginnt mit einem **normalen Kickoff nach den Kickoff-Regeln**
 * Angelehnt an die NFL-Regeln seit 2025 bedeutet das: Beide Teams erhalten mindestens einen Ballbesitz, auch wenn das erste Team mit seinem Ballbesitz einen Touchdown erzielt. Danach gewinnt das Team mit mehr Punkten. Ist es danach noch unentschieden, gewinnt das Team, das als Nächstes punktet (Sudden Death)
 * Da es keine Safety gibt, entfällt die Ausnahme für ein Safety des kickenden Teams
 * Die Over Time dauert maximal **10 Minuten Spielzeit**, also **5 Minuten reale Zeit**
@@ -105,12 +107,20 @@ Dieses Prinzip wird später noch im Abschnitt “[Offensive Spielzüge](#offensi
 
 # Verteidigung im normalen Spielzug
 
-* Die Defense wirft nach jedem regulären offensiven Spielzug mit ihren 3 Darts **immer nur auf das am weitesten erreichte Feld** des vorherigen offensiven Spielzugs
+* Die Defense wirft nach jedem regulären offensiven Lauf-/Pass-Spielzug mit ihren 3 Darts **immer nur auf das Feld mit Ballbesitz**. Bei einem gültigen Spielzug ist das das am weitesten erreichte Feld der Offense; bei einem ungültigen Spielzug ist es die Line of Scrimmage
 * Zwischenfelder der Laufroute oder des Passes werden von der Defense nicht angeworfen
-* Erzielt die Defense auf diesem Feld **mindestens genauso viele Marker** wie die Offense, ist der **komplette Versuch gescheitert**: Die Offense bleibt auf der Line of Scrimmage, es gibt keinen Raumgewinn und das nächste Down beginnt
+* In jedem normalen Lauf-/Pass-Verteidigungsversuch muss die Defense mindestens einen Marker auf das Feld mit Ballbesitz setzen
+* Erzielt die Defense auf dem Verteidigungsfeld **überhaupt keinen Marker**, gilt der Defense-Versuch als gescheitert. Die Offense erhält daraufhin eine neue **Fortsetzung mit 3 Darts** auf dem Feld, auf dem sie zuletzt den Ball getragen hat
+* Die Fortsetzung beginnt mit 3 neuen Darts, der ursprüngliche Down-Versuch bleibt dabei aktiv und die Uhr läuft weiter
+* Bei einem zunächst ungültigen Offense-Spielzug kann die Offense die Fortsetzung als **3-Dart-Run-Pass-Option** nutzen: Lauf oder Pass können frei gewählt werden
+* Bei einem zunächst gültigen Lauf- oder Pass-Spielzug kann die Fortsetzung nur als **Lauf** genutzt werden; ein Forward-Pass ist ausgeschlossen
+* Für die Fortsetzung gelten die Regeln eines Laufspielzugs nach einem Big Play: Kein Raumgewinn verbraucht das ursprüngliche Down; 1 oder mehr Defense-Marker auf dem Fortsetzungs-Zielfeld verhindern eine weitere Fortsetzung; gleichviele oder mehr Marker der Defense bringen den Ball zu dem ausgangspunkt der Fortsetzung zurück
+* Kann die Fortsetzung ihrerseits ein neues Big Play auslösen, beginnt daraufhin wieder ein normales Big-Play-Duell mit Fortsetzung
+* Erzielt die Defense auf dem Verteidigungsfeld mindestens genauso viele Marker wie die Offense, ist der komplette Versuch gescheitert: Die Offense bleibt auf der Line of Scrimmage, es gibt keinen Raumgewinn und das nächste Down beginnt
 * Beim Passspielzug symbolisiert das eine **Incompletion**, beim Laufspielzug wird der **Runner zurück zur Line of Scrimmage gedrängt**
 * **Negative Yards sind im normalen Defense-Spielzug nicht möglich**, die Offense kann also nie hinter ihre Line of Scrimmage zurückfallen
 * Nur ein **gewonnenes Big Play der Defense** kann einen Turn-Over auslösen, durch den der Ball in die andere Richtung geht
+* Diese 0-Marker-Regel gilt nicht für Kickoff, Punt, PAT und Field Goal
 
 # Spielzug ohne gültiges Trefferbild
 
@@ -338,7 +348,7 @@ Die Felder der Line of Scrimmage sind nach der Angriffsrichtung getrennt. Die En
 ## Spielablauf
 
 **1. Auf welches Feld wirft die Defense im normalen Spielzug, und wohin fällt die Offense zurück, wenn die Defense gleichzieht?**
-Die Defense wirft immer nur auf das am weitesten erreichte Feld des vorherigen offensiven Spielzugs. Zieht sie dort mit der Anzahl Marker gleich, ist der komplette Versuch gescheitert und die Offense bleibt auf der Line of Scrimmage. Negative Yards gibt es im normalen Defense-Spielzug nicht. Siehe Abschnitt „Verteidigung im normalen Spielzug".
+Die Defense wirft immer nur auf das Feld mit Ballbesitz. Zieht sie dort mit der Anzahl Marker gleich, ist der komplette Versuch gescheitert und die Offense bleibt auf der Line of Scrimmage. Erzielt die Defense dort keinen einzigen Marker, erhält die Offense eine neue 3-Dart-Fortsetzung auf der letzten Ballposition. Negative Yards gibt es im normalen Defense-Spielzug nicht. Siehe Abschnitt „Verteidigung im normalen Spielzug".
 
 **2. Wo beginnt die Fortsetzung nach einem Big Play?**
 Die Fortsetzung beginnt immer auf dem Feld des gewonnenen Big Plays, egal ob Offense oder Defense gewonnen hat. Das symbolisiert den gewonnenen Kampf um den Ballbesitz. Siehe Abschnitt „Fortsetzung nach Big Play".
@@ -353,7 +363,7 @@ Das Bullseye ist per Lauf nur erreichbar, nachdem die gegnerische 0-Yard-Linie �
 Der kleinstmögliche Raumgewinn beträgt ein Feld, also 10 Yards, und ergibt automatisch ein neues First Down. Da es keine negativen Yards gibt, kann es keine Situation geben, in der 10 Yards nicht für ein First Down reichen. Siehe Abschnitt „Feld-Tabelle und Raumgewinn".
 
 **6. Wie verläuft ein Spielzug ohne gültiges Trefferbild, und was passiert bei einer Interception?**
-Ein Spielzug ohne gültiges Trefferbild ist ein Loss of Down und stoppt immer die Uhr. Die Defense wirft dann immer auf die Line of Scrimmage. Gewinnt sie dort ein Big Play, symbolisiert das einen Sack mit Fumble. Eine Interception entsteht durch ein gewonnenes Big Play der Defense auf dem Feld, auf das ein gültiger Pass geworfen wurde. Siehe Abschnitte „Spielzug ohne gültiges Trefferbild" und „Interception".
+Ein Spielzug ohne gültiges Trefferbild ist ein Loss of Down und stoppt immer die Uhr. Die Defense wirft dann immer auf die Line of Scrimmage. Erzielt die Defense dort keinen Marker, erhält die Offense eine 3-Dart-Run-Pass-Option als Fortsetzung. Gewinnt die Defense dort ein Big Play, symbolisiert das einen Sack mit Fumble. Eine Interception entsteht durch ein gewonnenes Big Play der Defense auf dem Feld, auf das ein gültiger Pass geworfen wurde. Siehe Abschnitte „Spielzug ohne gültiges Trefferbild", „Verteidigung im normalen Spielzug" und „Interception".
 
 ## Kicks und Punkte
 
@@ -375,7 +385,7 @@ Beide bestehen aus nur einem Down mit 3 Darts, und die Big-Play-Fortsetzung gilt
 ## Umsetzung
 
 **12. Wie wird die Uhr gemessen, und wann stoppt sie?**
-Die Spielzeit läuft doppelt so schnell wie die reale Zeit (1 reale Sekunde = 2 Spielsekunden). Erfolgreiche Spielzüge lassen die Uhr weiterlaufen, auch nach einem Big Play. Ein Loss of Down stoppt sie immer. Wirft die Offense in einem gültigen Spielzug nur ein oder zwei Darts auf Felder und die übrigen in den Miss-Bereich oder gar nicht, symbolisiert das ein absichtliches Run out of Bounds und stoppt die Uhr ebenfalls. Siehe Abschnitt „Spielzeit und Uhr".
+Die Spielzeit läuft doppelt so schnell wie die reale Zeit (1 reale Sekunde = 2 Spielsekunden). Erfolgreiche Spielzüge lassen die Uhr weiterlaufen, auch nach einem Big Play. Eine 0-Marker-Fortsetzung nach einem gescheiterten Defense-Spielzug läuft wie ein erfolgreicher Lauf weiter. Ein Loss of Down stoppt sie immer. Wirft die Offense in einem gültigen Spielzug nur ein oder zwei Darts auf Felder und die übrigen in den Miss-Bereich oder gar nicht, symbolisiert das ein absichtliches Run out of Bounds und stoppt die Uhr ebenfalls. Siehe Abschnitt „Spielzeit und Uhr".
 
 **13. Wann dürfen Timeouts genommen werden, auch von der Defense?**
 Beide Teams dürfen Timeouts während der offensiven Spielzüge bzw. der Big-Play-Fortsetzungen nehmen. Die Defense kann die Uhr damit stoppen, wenn die Offense im Ballbesitz ist und Zeitspiel begeht. Siehe Abschnitt „Spielzeit und Uhr".
