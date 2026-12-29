@@ -598,34 +598,89 @@
     return `Ballbesitz ${teamName(state.possession)} auf ${fieldName(state.ballField)} · ${state.down}. Down`;
   }
 
+  const SVG_NS='http://www.w3.org/2000/svg';
+
+  function svgElement(tag,attrs={}) {
+    const node=document.createElementNS(SVG_NS,tag);
+    Object.entries(attrs).forEach(([name,value])=>node.setAttribute(name,String(value)));
+    return node;
+  }
+
+  function polarPoint(radius,angleDegrees) {
+    const angle=angleDegrees*Math.PI/180;
+    return {x:250+radius*Math.sin(angle),y:250-radius*Math.cos(angle)};
+  }
+
+  function sectorPath(innerRadius,outerRadius,startAngle,endAngle) {
+    const outerStart=polarPoint(outerRadius,startAngle);
+    const outerEnd=polarPoint(outerRadius,endAngle);
+    const innerEnd=polarPoint(innerRadius,endAngle);
+    const innerStart=polarPoint(innerRadius,startAngle);
+    return `M ${outerStart.x} ${outerStart.y} A ${outerRadius} ${outerRadius} 0 0 1 ${outerEnd.x} ${outerEnd.y} L ${innerEnd.x} ${innerEnd.y} A ${innerRadius} ${innerRadius} 0 0 0 ${innerStart.x} ${innerStart.y} Z`;
+  }
+
   function buildDartboard() {
     const svg=$('dartboardSvg');
     if (!svg) return;
     svg.replaceChildren();
-    const ns='http://www.w3.org/2000/svg';
-    const el=(tag,attrs={})=>{const node=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));return node;};
-    const polar=(radius,index)=>{const angle=index*18*Math.PI/180;return{x:250+radius*Math.sin(angle),y:250-radius*Math.cos(angle)};};
-    svg.appendChild(el('circle',{cx:250,cy:250,r:238,fill:'#101317',stroke:'#c8cdd2','stroke-width':5}));
-    const rings=[{r:196,outer:224,m:'D',cls:['board-red','board-green']},{r:132,outer:196,m:'S',cls:['board-black','board-cream']},{r:96,outer:132,m:'T',cls:['board-red','board-green']},{r:42,outer:96,m:'s',cls:['board-black','board-cream']}];
-    rings.forEach((ring,ri)=>DARTBOARD_ORDER.forEach((field,i)=>{
-      const a1=i*18-9*Math.PI/180,a2=i*18+9*Math.PI/180;
-      const p=(rad,a)=>({x:250+rad*Math.sin(a),y:250-rad*Math.cos(a)});
-      const o1=p(ring.outer,a1),o2=p(ring.outer,a2),i2=p(ring.r, a2),i1=p(ring.r,a1);
-      const d=`M ${o1.x} ${o1.y} A ${ring.outer} ${ring.outer} 0 0 1 ${o2.x} ${o2.y} L ${i2.x} ${i2.y} A ${ring.r} ${ring.r} 0 0 0 ${i1.x} ${i1.y} Z`;
-      const path=el('path',{d,class:`board-wedge ${ring.cls[i%2]}`,'data-hit':ring.m+field,'tabindex':'0',role:'button'});
+
+    svg.appendChild(svgElement('circle',{cx:250,cy:250,r:238,class:'board-back'}));
+
+    const rings=[
+      {inner:196,outer:224,multiplier:'D',label:'Double',classes:['board-red','board-green']},
+      {inner:132,outer:196,multiplier:'S',label:'Single',classes:['board-black','board-cream']},
+      {inner:96,outer:132,multiplier:'T',label:'Triple',classes:['board-red','board-green']},
+      {inner:42,outer:96,multiplier:'s',label:'Single',classes:['board-black','board-cream']}
+    ];
+
+    rings.forEach(ring=>DARTBOARD_ORDER.forEach((field,index)=>{
+      const center=index*18;
+      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
+      path.appendChild(svgElement('title')).textContent=`${ring.label} ${field}`;
       svg.appendChild(path);
     }));
-    svg.appendChild(el('circle',{cx:250,cy:250,r:42,fill:'#16834f','data-hit':'25',tabindex:'0',role:'button'}));
-    svg.appendChild(el('circle',{cx:250,cy:250,r:18,fill:'#bd292d','data-hit':'Bull',tabindex:'0',role:'button'}));
+
+    const outerBull=svgElement('circle',{cx:250,cy:250,r:42,class:'board-outer-bull','data-hit':'25',tabindex:'0',role:'button','aria-label':'Single Bull 25'});
+    outerBull.appendChild(svgElement('title')).textContent='Single Bull · 25';
+    svg.appendChild(outerBull);
+
+    const bull=svgElement('circle',{cx:250,cy:250,r:18,class:'board-bull','data-hit':'Bull',tabindex:'0',role:'button','aria-label':'Bull 50'});
+    bull.appendChild(svgElement('title')).textContent='Bull · 50';
+    svg.appendChild(bull);
+
+    const undoAction=svgElement('g',{class:`board-board-action board-board-action-undo${undoStack.length?'':' is-disabled'}`,role:'button',tabindex:undoStack.length?'0':'-1','aria-label':'Letzten Dart zurücknehmen','data-board-action':'undo','aria-disabled':String(!undoStack.length)});
+    undoAction.appendChild(svgElement('rect',{x:12,y:454,width:112,height:32,rx:16,class:'board-action-face'}));
+    undoAction.appendChild(svgElement('text',{x:68,y:470,class:'board-action-label','text-anchor':'middle','dominant-baseline':'central'})).textContent='Rückgängig';
+    svg.appendChild(undoAction);
+
+    const missDisabled=state.timeout||['quarter-end','finished'].includes(state.status)||archived;
+    const missAction=svgElement('g',{class:`board-board-action board-board-action-miss${missDisabled?' is-disabled':''}`,role:'button',tabindex:missDisabled?'-1':'0','aria-label':'Fehlwurf','data-board-action':'miss','aria-disabled':String(missDisabled)});
+    missAction.appendChild(svgElement('rect',{x:376,y:454,width:112,height:32,rx:16,class:'board-action-face'}));
+    missAction.appendChild(svgElement('text',{x:432,y:470,class:'board-action-label','text-anchor':'middle','dominant-baseline':'central'})).textContent='Fehlwurf';
+    svg.appendChild(missAction);
+
+    DARTBOARD_ORDER.forEach((field,index)=>{
+      const point=polarPoint(232,index*18);
+      const label=svgElement('text',{x:point.x,y:point.y,class:'board-number','text-anchor':'middle','dominant-baseline':'central','aria-hidden':'true'});
+      label.textContent=String(field);
+      svg.appendChild(label);
+    });
 
     let ballX=250,ballY=250;
-    if (state.ballPosition==='25') { ballX=250; ballY=220; }
-    else if (state.ballPosition==='bull') { ballX=250; ballY=250; }
-    else if (state.ballField!=='bull') {
+    if (state.ballPosition==='25') {
+      ballX=250; ballY=220;
+    } else if (state.ballPosition==='bull') {
+      ballX=250; ballY=250;
+    } else if (state.ballField!=='bull') {
       const index=DARTBOARD_ORDER.indexOf(Number(state.ballField));
-      if (index>=0) { const p=polar(164,index); ballX=p.x; ballY=p.y; }
+      if (index>=0) {
+        const match=String(state.ballPosition).match(/^([sSDT])(?:20|1[0-9]|[1-9])$/);
+        const radius=match?({D:210,S:164,T:114,s:69}[match[1]??'S']||164):164;
+        const point=polarPoint(radius,index*18);
+        ballX=point.x; ballY=point.y;
+      }
     }
-    const marker=el('text',{x:ballX,y:ballY,class:'ball-marker','text-anchor':'middle','dominant-baseline':'central','aria-label':'American Football auf der Ballposition'});
+    const marker=svgElement('text',{x:ballX,y:ballY,class:'ball-marker','text-anchor':'middle','dominant-baseline':'central','aria-label':'American Football auf der Ballposition'});
     marker.textContent='🏈';
     svg.appendChild(marker);
   }
@@ -658,9 +713,31 @@
   function persistLocal() { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(_) {} }
 
   function bind() {
-    $('dartboardSvg')?.addEventListener('click',event=>{
+    const svg=$('dartboardSvg');
+    svg?.addEventListener('click',event=>{
+      const action=event.target.closest('[data-board-action]');
+      if(action&&action.getAttribute('aria-disabled')!=='true') {
+        if(action.dataset.boardAction==='undo') undo();
+        if(action.dataset.boardAction==='miss') processThrow('Miss',{source:'ui'});
+        return;
+      }
       const field=event.target.closest('[data-hit]');
-      if (field) processThrow(field.dataset.hit,{source:'ui'});
+      if(field&&!field.classList.contains('is-disabled')) processThrow(field.dataset.hit,{source:'ui'});
+    });
+    svg?.addEventListener('keydown',event=>{
+      if(event.key!=='Enter'&&event.key!==' ') return;
+      const action=event.target.closest('[data-board-action]');
+      if(action&&action.getAttribute('aria-disabled')!=='true') {
+        event.preventDefault();
+        if(action.dataset.boardAction==='undo') undo();
+        if(action.dataset.boardAction==='miss') processThrow('Miss',{source:'ui'});
+        return;
+      }
+      const field=event.target.closest('[data-hit]');
+      if(field&&!field.classList.contains('is-disabled')) {
+        event.preventDefault();
+        processThrow(field.dataset.hit,{source:'ui'});
+      }
     });
     document.querySelectorAll('[data-game-mode]').forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.gameMode)));
     $('timeoutBtn')?.addEventListener('click',toggleTimeout);
