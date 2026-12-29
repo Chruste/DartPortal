@@ -139,7 +139,9 @@
 .adb-action-card legend { padding: 0 8px; color: #edf1f5; font-weight: 800; }
 .adb-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .adb-choice-grid button { min-height: 48px; border: 1px solid #657184; border-radius: 8px; color: #fff; background: #303947; font: 800 .92rem Arial, sans-serif; cursor: pointer; }
-.adb-choice-grid button.selected { border-color: #ffad60; background: #81501f; box-shadow: inset 0 0 0 2px #ffc47e55; }
+.adb-choice-grid button.selected { border-color: #d7dde5; background: #46505d; box-shadow: inset 0 0 0 2px #d7dde555; }
+.adb-choice-grid button.selected-team-orange { border-color: #ffad60; background: #81501f; box-shadow: inset 0 0 0 2px #ffc47e55, 0 0 14px #f28c2866; }
+.adb-choice-grid button.selected-team-blue { border-color: #55a9ff; background: #145da0; box-shadow: inset 0 0 0 2px #55a9ff55, 0 0 14px #2585e866; }
 .adb-confirm-button { width: 100%; margin-top: 8px; min-height: 48px; border: 1px solid #66b98a; border-radius: 8px; color: #fff; background: #1d6a43; font: 800 1rem Arial, sans-serif; }
 button:disabled { opacity: .48; cursor: not-allowed; }
 @media (orientation: landscape) and (min-width: 781px) {

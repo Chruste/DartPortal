@@ -557,7 +557,7 @@
     $('coinFlipResult').textContent='Welches Team hat die Münze gewonnen? Anschließend treffen beide Teams ihre Entscheidungen.';
     $('coinReceiveLegend').textContent='Gewinnerteam entscheidet';
     $('coinGoalLegend').textContent='Verliererteam wählt die angegriffene Goal-Line';
-    document.querySelectorAll('[data-coin-winner],[data-coin-choice]').forEach(button=>button.classList.remove('selected'));
+    document.querySelectorAll('[data-coin-winner],[data-coin-choice]').forEach(button=>button.classList.remove('selected','selected-team-orange','selected-team-blue'));
     $('confirmCoinFlipBtn').disabled=true;
     $('coinFlipPanel').hidden=false;
   }
@@ -565,7 +565,22 @@
   function chooseCoinWinner(winner) {
     coinSelection.winner=winner;
     const loser=winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-    document.querySelectorAll('[data-coin-winner]').forEach(button=>button.classList.toggle('selected',button.dataset.coinWinner===winner));
+    document.querySelectorAll('[data-coin-winner]').forEach(button=>{
+      const selected=button.dataset.coinWinner===winner;
+      button.classList.toggle('selected',selected);
+      button.classList.toggle('selected-team-orange',selected&&winner===TEAM.ORANGE);
+      button.classList.toggle('selected-team-blue',selected&&winner===TEAM.BLUE);
+    });
+    document.querySelectorAll('[data-coin-choice="receive"],[data-coin-choice="kick"]').forEach(button=>{
+      const selected=button.classList.contains('selected');
+      button.classList.toggle('selected-team-orange',selected&&winner===TEAM.ORANGE);
+      button.classList.toggle('selected-team-blue',selected&&winner===TEAM.BLUE);
+    });
+    document.querySelectorAll('[data-coin-choice="goal11"],[data-coin-choice="goal6"]').forEach(button=>{
+      const selected=button.classList.contains('selected');
+      button.classList.toggle('selected-team-orange',selected&&loser===TEAM.ORANGE);
+      button.classList.toggle('selected-team-blue',selected&&loser===TEAM.BLUE);
+    });
     $('coinFlipResult').textContent=`Gewonnen hat ${teamName(winner)}. ${teamName(winner)} entscheidet über Empfang oder Kickoff; ${teamName(loser)} wählt anschließend die angegriffene Goal-Line.`;
     $('coinReceiveLegend').textContent=`${teamName(winner)} entscheidet`;
     $('coinGoalLegend').textContent=`${teamName(loser)} wählt die angegriffene Goal-Line`;
@@ -575,11 +590,22 @@
   function chooseCoinOption(choice) {
     if(choice==='receive'||choice==='kick') {
       coinSelection.receiveChoice=choice;
-      document.querySelectorAll('[data-coin-choice="receive"],[data-coin-choice="kick"]').forEach(button=>button.classList.toggle('selected',button.dataset.coinChoice===choice));
+      document.querySelectorAll('[data-coin-choice="receive"],[data-coin-choice="kick"]').forEach(button=>{
+        const selected=button.dataset.coinChoice===choice;
+        button.classList.toggle('selected',selected);
+        button.classList.toggle('selected-team-orange',selected&&coinSelection.winner===TEAM.ORANGE);
+        button.classList.toggle('selected-team-blue',selected&&coinSelection.winner===TEAM.BLUE);
+      });
     }
     if(choice==='goal11'||choice==='goal6') {
       coinSelection.goalChoice=choice==='goal11'?11:6;
-      document.querySelectorAll('[data-coin-choice="goal11"],[data-coin-choice="goal6"]').forEach(button=>button.classList.toggle('selected',button.dataset.coinChoice===choice));
+      document.querySelectorAll('[data-coin-choice="goal11"],[data-coin-choice="goal6"]').forEach(button=>{
+        const selected=button.dataset.coinChoice===choice;
+        const loser=coinSelection.winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+        button.classList.toggle('selected',selected);
+        button.classList.toggle('selected-team-orange',selected&&loser===TEAM.ORANGE);
+        button.classList.toggle('selected-team-blue',selected&&loser===TEAM.BLUE);
+      });
     }
 
     $('confirmCoinFlipBtn').disabled=!(coinSelection.winner&&coinSelection.receiveChoice&&coinSelection.goalChoice);
