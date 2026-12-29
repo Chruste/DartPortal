@@ -46,6 +46,35 @@ include __DIR__ . '/../header.php';
       <ol id="eventTicker" class="event-ticker" aria-live="polite"><li class="ticker-empty">Der Spielverlauf erscheint hier.</li></ol>
     </section>
   </section>
+  <section id="coinFlipPanel" class="adb-action-panel" aria-labelledby="coinFlipTitle" hidden>
+    <div class="adb-action-card">
+      <span class="adb-action-kicker">Münzwurf</span>
+      <h2 id="coinFlipTitle">Ergebnis bestimmen</h2>
+      <p id="coinFlipResult">Welches Team hat die Münze gewonnen? Anschließend treffen beide Teams ihre Entscheidungen.</p>
+      <fieldset>
+        <legend>Gewinner des Münzwurfs</legend>
+        <div class="adb-choice-grid">
+          <button type="button" data-coin-winner="orange">Team Orange</button>
+          <button type="button" data-coin-winner="blue">Team Blau</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend id="coinReceiveLegend">Gewinnerteam entscheidet</legend>
+        <div class="adb-choice-grid" id="coinReceiveChoices">
+          <button type="button" data-coin-choice="receive">Opening-Kickoff empfangen</button>
+          <button type="button" data-coin-choice="kick">Erstes Kickoff ausführen</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend id="coinGoalLegend">Verliererteam wählt die Goal-Line</legend>
+        <div class="adb-choice-grid">
+          <button type="button" data-coin-choice="goal11">Angriff auf die 11</button>
+          <button type="button" data-coin-choice="goal6">Angriff auf die 6</button>
+        </div>
+      </fieldset>
+      <button id="confirmCoinFlipBtn" class="adb-confirm-button" type="button" disabled>Auswahl bestätigen</button>
+    </div>
+  </section>
 </div>
 <script>
 window.AMERICAN_DARTBALL_APP={isAuthenticated:<?= $isAuthenticated?'true':'false';?>,userId:<?= isset($_SESSION['user_id'])?(int)$_SESSION['user_id']:'null';?>,username:<?= json_encode((string)($username??''),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);?>,csrfToken:<?= json_encode((string)($_SESSION['csrf_token']??''),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);?>};

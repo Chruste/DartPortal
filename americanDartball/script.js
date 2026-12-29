@@ -31,6 +31,7 @@
       scores:{orange:0,blue:0}, activeTeam:TEAM.ORANGE, possession:TEAM.ORANGE,
       ballField:'bull', ballPosition:'bull', ballCoordinates:null,
       attackingGoal:11, lane:'upper', losField:6, losStep:0,
+      coinWinner:null, coinResolved:false,
       down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
       offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run',
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
@@ -54,6 +55,8 @@
       ballPosition:typeof raw.ballPosition==='string'?raw.ballPosition:'bull',
       losField:Number.isInteger(Number(raw.losField))?Number(raw.losField):6,
       losStep:Math.max(0,Math.min(11,Number(raw.losStep)||0)),
+      coinWinner:raw.coinWinner===TEAM.ORANGE||raw.coinWinner===TEAM.BLUE?raw.coinWinner:null,
+      coinResolved:Boolean(raw.coinResolved),
       down:Math.max(1,Math.min(4,Number(raw.down)||1)),
       yardsToGo:Math.max(0,Number(raw.yardsToGo)||10),
       roundDarts:Math.max(0,Math.min(3,Number(raw.roundDarts)||0)),
@@ -547,21 +550,70 @@
     state.phase='kickoff';
   }
 
+  let coinSelection={winner:null,receiveChoice:null,goalChoice:null};
+
   function coinFlip() {
+    coinSelection={winner:null,receiveChoice:null,goalChoice:null};
+    $('coinFlipResult').textContent='Welches Team hat die Münze gewonnen? Anschließend treffen beide Teams ihre Entscheidungen.';
+    $('coinReceiveLegend').textContent='Gewinnerteam entscheidet';
+    $('coinGoalLegend').textContent='Verliererteam wählt die angegriffene Goal-Line';
+    document.querySelectorAll('[data-coin-winner],[data-coin-choice]').forEach(button=>button.classList.remove('selected'));
+    $('confirmCoinFlipBtn').disabled=true;
+    $('coinFlipPanel').hidden=false;
+  }
+
+  function chooseCoinWinner(winner) {
+    coinSelection.winner=winner;
+    const loser=winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    document.querySelectorAll('[data-coin-winner]').forEach(button=>button.classList.toggle('selected',button.dataset.coinWinner===winner));
+    $('coinFlipResult').textContent=`Gewonnen hat ${teamName(winner)}. ${teamName(winner)} entscheidet über Empfang oder Kickoff; ${teamName(loser)} wählt anschließend die angegriffene Goal-Line.`;
+    $('coinReceiveLegend').textContent=`${teamName(winner)} entscheidet`;
+    $('coinGoalLegend').textContent=`${teamName(loser)} wählt die angegriffene Goal-Line`;
+    $('confirmCoinFlipBtn').disabled=true;
+  }
+
+  function chooseCoinOption(choice) {
+    if(choice==='receive'||choice==='kick') {
+      coinSelection.receiveChoice=choice;
+      document.querySelectorAll('[data-coin-choice="receive"],[data-coin-choice="kick"]').forEach(button=>button.classList.toggle('selected',button.dataset.coinChoice===choice));
+    }
+    if(choice==='goal11'||choice==='goal6') {
+      coinSelection.goalChoice=choice==='goal11'?11:6;
+      document.querySelectorAll('[data-coin-choice="goal11"],[data-coin-choice="goal6"]').forEach(button=>button.classList.toggle('selected',button.dataset.coinChoice===choice));
+    }
+
+    $('confirmCoinFlipBtn').disabled=!(coinSelection.winner&&coinSelection.receiveChoice&&coinSelection.goalChoice);
+  }
+
+  function confirmCoinFlip() {
+    if(!coinSelection.winner||!coinSelection.receiveChoice||!coinSelection.goalChoice) return;
+
+    const winner=coinSelection.winner;
+    const loser=winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
     snapshot();
-    const winner=Math.random()<0.5?TEAM.ORANGE:TEAM.BLUE;
-    const receiver=window.confirm(`${teamName(winner)} gewinnt den Münzwurf. Empfängt ${teamName(winner)} den Opening-Kickoff?`)?winner:(winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE);
+    const receiver=coinSelection.receiveChoice==='receive'?winner:(winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE);
+    const loserGoal=coinSelection.goalChoice;
+    const receiverGoal=loserGoal===11?6:11;
+
     state.possession=receiver;
     state.activeTeam=receiver===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    state.attackingGoal=receiverGoal;
+    state.lane='upper';
+    state.losField=receiverGoal===11?6:11;
+    state.losStep=0;
+    state.down=1;
+    state.yardsToGo=10;
+    state.coinWinner=winner;
+    state.coinResolved=true;
     resetRound();
     state.phase='kickoff';
     state.mode='kickoff';
-    state.attackingGoal=receiver===TEAM.ORANGE?11:6;
-    state.lane='upper';
-    state.losField=state.attackingGoal===11?6:11;
-    state.losStep=0;
     setBallField(state.losField,`S${state.losField}`);
-    addHistory(`${teamName(winner)} gewinnt den Münzwurf. ${teamName(receiver)} erhält den Kickoff.`, 'coin', winner);
+
+    addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(loser)} greift auf der ${loserGoal}-Linie an.`, 'coin', winner);
+    $('coinFlipPanel').hidden=true;
+    coinSelection={receiveChoice:null,goalChoice:null};
+    render();
   }
 
 
@@ -754,8 +806,18 @@
     $('timeoutBtn')?.addEventListener('click',toggleTimeout);
     document.querySelectorAll('[data-time-adjust]').forEach(button=>button.addEventListener('click',()=>adjustTime(Number(button.dataset.timeAdjust))));
     $('applyTimeAdjustBtn')?.addEventListener('click',()=>adjustTime(Number($('customTimeAdjust').value)||0));
-    $('resetBtn')?.addEventListener('click',()=>{state=initialState();undoStack=[];addHistory('Neues Spiel bereit. Münzwurf erforderlich.','period');render();});
+    $('resetBtn')?.addEventListener('click',()=>{
+      state=initialState();
+      undoStack=[];
+      coinSelection={winner:null,receiveChoice:null,goalChoice:null};
+      if($('coinFlipPanel')) $('coinFlipPanel').hidden=true;
+      addHistory('Neues Spiel bereit. Münzwurf erforderlich.','period');
+      render();
+    });
     $('coinFlipBtn')?.addEventListener('click',coinFlip);
+    document.querySelectorAll('[data-coin-winner]').forEach(button=>button.addEventListener('click',()=>chooseCoinWinner(button.dataset.coinWinner)));
+    document.querySelectorAll('[data-coin-choice]').forEach(button=>button.addEventListener('click',()=>chooseCoinOption(button.dataset.coinChoice)));
+    $('confirmCoinFlipBtn')?.addEventListener('click',confirmCoinFlip);
   }
 
   function initAmericanDartballScolia() {
