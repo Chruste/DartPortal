@@ -44,15 +44,6 @@ include __DIR__ . '/../header.php';
     <section class="ticker-panel" aria-label="Spielverlauf">
       <div id="possessionBanner" class="possession-banner">Münzwurf erforderlich</div>
       <ol id="eventTicker" class="event-ticker" aria-live="polite"><li class="ticker-empty">Der Spielverlauf erscheint hier.</li></ol>
-      <div class="adb-mode-controls">
-        <button type="button" data-game-mode="run">Lauf</button>
-        <button type="button" data-game-mode="pass">Pass</button>
-        <button type="button" data-game-mode="defense">Defense</button>
-        <button type="button" data-game-mode="kickoff">Kickoff/Punt</button>
-        <button type="button" data-game-mode="fieldGoal">Field Goal</button>
-        <button type="button" data-game-mode="pat">PAT</button>
-        <button type="button" data-game-mode="2pc">2PC</button>
-      </div>
     </section>
   </section>
 </div>

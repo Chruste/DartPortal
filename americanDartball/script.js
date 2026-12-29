@@ -216,8 +216,21 @@
   }
 
   function finishOffenseRound() {
-    state.originalOffenseType=state.mode==='pass'?'pass':'run';
-    const result=state.mode==='pass'?evaluatePass():evaluateRun();
+    const runResult=evaluateRun();
+    const passResult=evaluatePass();
+    let result;
+    let playType='run';
+
+    if (passResult.valid&&( !runResult.valid || passResult.step>runResult.step ||
+      (passResult.step===runResult.step&&passResult.markers>runResult.markers))) {
+      result=passResult;
+      playType='pass';
+    } else {
+      result=runResult;
+    }
+
+    state.mode=playType;
+    state.originalOffenseType=playType;
     state.offenseTarget=result.target;
     state.offenseMarkerCount=result.markers;
     if (!result.valid) {
@@ -227,10 +240,9 @@
     } else {
       setBallField(result.target,result.target==='bull'?'bull':`S${result.target}`);
       if (result.target!=='bull') setPassLane(result.target);
-      addHistory(`${state.mode==='pass'?'Pass':'Lauf'} erreicht ${fieldName(result.target)} mit ${result.markers} Markern.`, 'play', state.activeTeam);
+      addHistory(`${playType==='pass'?'Pass':'Lauf'} automatisch erkannt: erreicht ${fieldName(result.target)} mit ${result.markers} Markern.`, 'play', state.activeTeam);
     }
     state.phase='defense';
-    state.mode='defense';
     state.roundDarts=0;
   }
 
@@ -314,6 +326,25 @@
     stopClock();
     addHistory(message,'down',state.activeTeam);
     if (state.down>=4) {
+      const wantsFieldGoal=window.confirm('Field Goal versuchen?\n\n„Abbrechen“ öffnet die Frage für einen Punt.');
+      if (wantsFieldGoal) {
+        resetRound();
+        state.phase='fieldgoal';
+        state.mode='fieldgoal';
+        state.offenseMarkerCount=0;
+        addHistory(`${teamName(state.activeTeam)} entscheidet sich für ein Field Goal.`, 'mode', state.activeTeam);
+        return;
+      }
+
+      const wantsPunt=window.confirm('Punt ausführen?\n\n„Abbrechen“ führt zum Turn-Over an der aktuellen Line of Scrimmage.');
+      if (wantsPunt) {
+        resetRound();
+        state.phase='kickoff';
+        state.mode='kickoff';
+        addHistory(`${teamName(state.activeTeam)} puntet.`, 'mode', state.activeTeam);
+        return;
+      }
+
       const defense=state.activeTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
       state.possession=defense;
       state.activeTeam=defense;
@@ -339,8 +370,16 @@
         state.scores[state.activeTeam]+=6;
         addHistory(`Touchdown für ${teamName(state.activeTeam)}: 6 Punkte.`, 'score', state.activeTeam);
         stopClock();
-        state.phase='extra';
         state.possession=null;
+        state.phase='extra';
+        const wantsTwoPoint=window.confirm('Two-Point Conversion versuchen?\n\n„Abbrechen“ startet den PAT.');
+        state.phase=wantsTwoPoint?'2pc':'pat';
+        state.mode=wantsTwoPoint?'pass':'fieldgoal';
+        resetRound();
+        state.losField=state.attackingGoal===11?11:6;
+        state.losStep=10;
+        addHistory(wantsTwoPoint?'Die Offense versucht eine Two-Point Conversion.':'Die Offense versucht den PAT.', 'mode', state.activeTeam);
+        render();
         return;
       }
       state.yardsToGo=Math.max(0,10-gain*10);
@@ -357,11 +396,22 @@
   }
 
   function finishContinuation() {
-    const result=state.mode==='pass'?evaluatePass():evaluateRun();
+    const runResult=evaluateRun();
+    const passResult=evaluatePass();
+    let result=runResult;
+    let playType='run';
+
+    if (!state.continuationRunOnly&&passResult.valid&&(!runResult.valid||passResult.step>runResult.step||
+      (passResult.step===runResult.step&&passResult.markers>runResult.markers))) {
+      result=passResult;
+      playType='pass';
+    }
+
     if (!result.valid) {
       consumeDown('Die Fortsetzung erzielt keinen gültigen Raumgewinn.');
       return;
     }
+    state.mode=playType;
     applyGain(result.target,result.markers);
   }
 
@@ -514,43 +564,6 @@
     addHistory(`${teamName(winner)} gewinnt den Münzwurf. ${teamName(receiver)} erhält den Kickoff.`, 'coin', winner);
   }
 
-  function setMode(mode) {
-    if (state.phase==='coin'&&mode==='kickoff') { coinFlip(); return; }
-    if (mode==='defense') {
-      if (state.phase==='regular') {
-        state.phase='defense';
-        resetRound();
-        state.mode='defense';
-      }
-      return;
-    }
-    if (state.phase==='regular'||state.phase==='continuation') {
-      if (mode==='run'||mode==='pass') {
-        state.mode=mode;
-        resetRound();
-        addHistory(`${teamName(state.activeTeam)} wählt ${mode==='run'?'Lauf':'Pass'}.`, 'mode', state.activeTeam);
-      }
-    }
-    if (mode==='fieldGoal') {
-      state.phase='fieldgoal';
-      state.mode='fieldgoal';
-      resetRound();
-      state.offenseMarkerCount=0;
-    }
-    if (mode==='kickoff'||mode==='punt') {
-      state.phase='kickoff';
-      state.mode='kickoff';
-      resetRound();
-    }
-    if (mode==='pat'||mode==='2pc') {
-      state.phase=mode;
-      state.mode=mode==='pat'?'fieldgoal':'pass';
-      resetRound();
-      state.losField=state.attackingGoal===11?11:6;
-      state.losStep=10;
-    }
-    render();
-  }
 
   function toggleTimeout() {
     if (state.status!=='playing') return;
@@ -700,7 +713,6 @@
       if (!state.history.length) { const li=document.createElement('li');li.className='ticker-empty';li.textContent='Der Spielverlauf erscheint hier.';ticker.appendChild(li); }
       else state.history.forEach(entry=>{const li=document.createElement('li');li.textContent=entry.text;ticker.appendChild(li);});
     }
-    document.querySelectorAll('[data-game-mode]').forEach(button=>button.classList.toggle('mode-active',button.dataset.gameMode===state.mode));
     buildDartboard();
   }
 
@@ -739,7 +751,6 @@
         processThrow(field.dataset.hit,{source:'ui'});
       }
     });
-    document.querySelectorAll('[data-game-mode]').forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.gameMode)));
     $('timeoutBtn')?.addEventListener('click',toggleTimeout);
     document.querySelectorAll('[data-time-adjust]').forEach(button=>button.addEventListener('click',()=>adjustTime(Number(button.dataset.timeAdjust))));
     $('applyTimeAdjustBtn')?.addEventListener('click',()=>adjustTime(Number($('customTimeAdjust').value)||0));

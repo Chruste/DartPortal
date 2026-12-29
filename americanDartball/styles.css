@@ -118,7 +118,6 @@
 .dartball-play > .scoreboard #blueScorePanel { grid-column: 2; grid-row: 2; }
 .dartball-play > .ticker-panel { grid-column: 2; grid-row: 1; align-self: end; margin-top: 0; height: 36%; max-height: 36%; }
 .possession-banner { flex: 0 0 auto; padding: 18px 14px; font-size: clamp(1.1rem, 1.8vw, 1.6rem); font-weight: 900; text-align: center; border-bottom: 1px solid #ffffff25; background: #333a45; }
-.adb-mode-controls { display:flex;gap:6px;flex-wrap:wrap;padding:8px;border-top:1px solid #ffffff20; }.adb-mode-controls button { flex:1 1 75px; }.adb-mode-controls button.mode-active { background:#b56a1a;border-color:#f0a45a; }
 .possession-banner.orange { background: linear-gradient(100deg, #a54b0d, #e77a16); }
 .possession-banner.blue { background: linear-gradient(100deg, #084889, #1879d6); }
 .event-ticker { overflow-y: auto; list-style: none; padding: 0 10px; margin: 0; text-align: left; }
