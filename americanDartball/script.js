@@ -770,18 +770,21 @@
       {inner:42,outer:96,multiplier:'s',label:'Single',classes:['board-black','board-cream']}
     ];
 
+    const targetTeamClass=state.activeTeam===TEAM.ORANGE?'team-orange-target':'team-blue-target';
     rings.forEach(ring=>DARTBOARD_ORDER.forEach((field,index)=>{
       const center=index*18;
-      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
+      const targetHighlight=state.ballField!==null&&Number(state.ballField)===field?` target-highlight ${targetTeamClass}`:'';
+      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}${targetHighlight}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
       path.appendChild(svgElement('title')).textContent=`${ring.label} ${field}`;
       svg.appendChild(path);
     }));
 
-    const outerBull=svgElement('circle',{cx:250,cy:250,r:42,class:'board-outer-bull','data-hit':'25',tabindex:'0',role:'button','aria-label':'Single Bull 25'});
+    const bullTargetHighlight=state.ballField==='bull'?` target-highlight ${targetTeamClass}`:'';
+    const outerBull=svgElement('circle',{cx:250,cy:250,r:42,class:`board-outer-bull${bullTargetHighlight}`,'data-hit':'25',tabindex:'0',role:'button','aria-label':'Single Bull 25'});
     outerBull.appendChild(svgElement('title')).textContent='Single Bull · 25';
     svg.appendChild(outerBull);
 
-    const bull=svgElement('circle',{cx:250,cy:250,r:18,class:'board-bull','data-hit':'Bull',tabindex:'0',role:'button','aria-label':'Bull 50'});
+    const bull=svgElement('circle',{cx:250,cy:250,r:18,class:`board-bull${bullTargetHighlight}`,'data-hit':'Bull',tabindex:'0',role:'button','aria-label':'Bull 50'});
     bull.appendChild(svgElement('title')).textContent='Bull · 50';
     svg.appendChild(bull);
 
