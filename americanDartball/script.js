@@ -791,7 +791,7 @@
     state.mode='kickoff';
     setBallField(null,'none');
 
-    addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(loser)} greift auf der ${loserGoal}-Linie an.`, 'coin', winner);
+    addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(loser)} greift die gegnerische Endzone über die ${loserGoal} an.`, 'coin', winner);
     $('coinFlipPanel').hidden=true;
     coinSelection={receiveChoice:null,goalChoice:null};
     render();
