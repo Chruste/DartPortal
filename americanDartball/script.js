@@ -38,6 +38,7 @@
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
       returnHits:{}, returnMarkers:0,
       kickoffHits:{}, kickoffTeam:null,
+      kickoffBigPlayTarget:null, kickoffBigPlayMarkers:0,
       continuationAllowed:false, continuationRunOnly:false,
       originalDownPreserved:true, history:[], eventNo:0
     };
@@ -68,6 +69,8 @@
       returnMarkers:Math.max(0,Number(raw.returnMarkers)||0),
       kickoffHits:raw.kickoffHits&&typeof raw.kickoffHits==='object'?raw.kickoffHits:{},
       kickoffTeam:raw.kickoffTeam===TEAM.ORANGE||raw.kickoffTeam===TEAM.BLUE?raw.kickoffTeam:null,
+      kickoffBigPlayTarget:raw.kickoffBigPlayTarget===null||raw.kickoffBigPlayTarget==='bull'||Number.isInteger(Number(raw.kickoffBigPlayTarget))?raw.kickoffBigPlayTarget:null,
+      kickoffBigPlayMarkers:Math.max(0,Number(raw.kickoffBigPlayMarkers)||0),
       history:Array.isArray(raw.history)?raw.history.slice(-200):[],
       eventNo:Math.max(0,Number(raw.eventNo)||0)
     };
@@ -149,6 +152,8 @@
     state.offenseTeam=null;
     state.returnHits={};
     state.returnMarkers=0;
+    state.kickoffBigPlayTarget=null;
+    state.kickoffBigPlayMarkers=0;
     state.defenseMarkerCount=0;
   }
 
@@ -477,6 +482,19 @@
       return done();
     }
 
+    if (state.phase==='kickoffBigPlay') {
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        const fieldNum=key==='bull'?'bull':Number(key);
+        if (fieldNum===state.kickoffBigPlayTarget || (hit.kind==='bull'&&state.kickoffBigPlayTarget==='bull')) {
+          state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+        }
+      }
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishKickoffBigPlayRound();
+      return done();
+    }
+
     if (state.phase==='regular'||state.phase==='continuation') {
       if (state.phase==='continuation') {
         if (hit.kind!=='miss') addMarker(hit);
@@ -573,18 +591,39 @@
       state.kickoffStage='done';
       addHistory(`Touchback (${kickoffDetails || 'keine Treffer'}). ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
     } else if (target!==null) {
-      setBallField(target,`S${target}`);
-      state.losField=target;
-      state.losStep=getStep(target);
-      state.possession=state.returnTeam;
-      state.activeTeam=state.returnTeam;
-      state.down=1;
-      resetRound();
-      state.phase='kickoffReturn';
-      state.kickoffStage='return';
-      state.returnHits={};
-      state.returnMarkers=0;
-      addHistory(`Kickoff landet auf ${fieldName(target)} (${kickoffDetails || 'keine Treffer'}). ${teamName(state.returnTeam)} wirft den Return.`, 'kickoff', state.returnTeam);
+      const field=target==='bull'?'bull':Number(target);
+      const key=field==='bull'?'bull':String(field);
+
+      // Direktes Big Play beim Kick (>=5 Marker auf dem Landefeld) → Duell startet sofort
+      if (state.kickoffMarkers>=5 && target!=='bull') {
+        setBallField(target,`S${target}`);
+        state.losField=target;
+        state.losStep=getStep(target);
+        state.possession=state.returnTeam;
+        state.activeTeam=state.returnTeam;
+        state.down=1;
+        state.yardsToGo=10;
+        resetRound();
+        state.kickoffBigPlayTarget = target === 'bull' ? 'bull' : Number(target);
+        state.kickoffBigPlayMarkers = state.kickoffMarkers;
+        // Return-Team muss zuerst versuchen, die Marke zu überbieten
+        state.kickoffBigPlayTurn = 'return';
+        state.phase='kickoffBigPlay';
+        addHistory(`Kickoff landet auf ${fieldName(target)} mit ${state.kickoffMarkers} Markern – Big Play! ${teamName(state.returnTeam)} muss im Big-Play-Duell überbieten. (Kick: ${kickoffDetails || 'keine Treffer'}).`, 'kickoff', state.returnTeam);
+      } else {
+        setBallField(target,`S${target}`);
+        state.losField=target;
+        state.losStep=getStep(target);
+        state.possession=state.returnTeam;
+        state.activeTeam=state.returnTeam;
+        state.down=1;
+        resetRound();
+        state.phase='kickoffReturn';
+        state.kickoffStage='return';
+        state.returnHits={};
+        state.returnMarkers=0;
+        addHistory(`Kickoff landet auf ${fieldName(target)} (${kickoffDetails || 'keine Treffer'}). ${teamName(state.returnTeam)} wirft den Return.`, 'kickoff', state.returnTeam);
+      }
     } else {
       // Keine Treffer: Touchback-Regel als Fallback
       const returnTeam=state.returnTeam;
@@ -602,6 +641,50 @@
       state.mode='run';
       state.kickoffStage='done';
       addHistory(`Kein Kickoff-Treffer. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
+    }
+  }
+
+  function finishKickoffBigPlayRound() {
+    const currentTeam=state.activeTeam;
+    const otherTeam=currentTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    const target=state.kickoffBigPlayTarget;
+    const key=target==='bull'?'bull':String(target);
+    const markers=Number(state.offenseHits[key]||0);
+
+    if (markers < state.kickoffBigPlayMarkers) {
+      // Aktuelles Team hat die Marke nicht erreicht → anderes Team gewinnt das Duell
+      const winner=otherTeam;
+      const loser=currentTeam;
+      state.possession=winner;
+      state.activeTeam=winner;
+
+      if (winner===state.returnTeam) {
+        // Return-Team gewinnt → Ballbesitz auf Landefeld, kein Return-Yards
+        addHistory(`${teamName(winner)} gewinnt das Big-Play-Duell auf ${fieldName(target)} (${markers} vs ${state.kickoffBigPlayMarkers} Marker). Ballbesitz auf ${fieldName(target)} ohne Return-Yards.`, 'turnover', winner);
+      } else {
+        // Kickendes Team gewinnt → Ballbesitz auf Landefeld mit Fortsetzungslauf
+        addHistory(`${teamName(winner)} gewinnt das Big-Play-Duell auf ${fieldName(target)} (${markers} vs ${state.kickoffBigPlayMarkers} Marker). Ballbesitz auf ${fieldName(target)} mit Fortsetzungslauf.`, 'turnover', winner);
+      }
+
+      resetRound();
+      state.kickoffHits = {};
+      state.kickoffTeam = null;
+      state.kickoffBigPlayTarget = null;
+      state.kickoffBigPlayMarkers = 0;
+      state.kickoffBigPlayTurn = null;
+      state.phase='regular';
+      state.mode='run';
+      state.kickoffStage='done';
+    } else {
+      // Aktuelles Team hat die Marke erreicht oder übertroffen → Duell geht weiter
+      const currentMarkers = markers;
+      // Rollen tauschen: anderes Team ist als nächstes am Zug
+      state.kickoffBigPlayTurn = state.kickoffBigPlayTurn === 'return' ? 'kick' : 'return';
+      state.activeTeam = otherTeam;
+      resetRound();
+      state.kickoffBigPlayTarget = target;
+      state.kickoffBigPlayMarkers = currentMarkers;
+      addHistory(`${teamName(currentTeam)} setzt im Big-Play-Duell auf ${fieldName(target)} neue Marke mit ${currentMarkers} Markern. ${teamName(otherTeam)} muss überbieten.`, 'bigplay', currentTeam);
     }
   }
 
@@ -628,6 +711,20 @@
       .filter(([,count]) => count > 0)
       .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
       .join(', ');
+
+    // Prüfe auf Big Play beim Return (>=5 Marker auf dem Landefeld)
+    const returnMarkersOnTarget = Number(state.returnHits[target==='bull'?'bull':String(target)]||0);
+    if (returnMarkersOnTarget>=5 && target!=='bull') {
+      // Big Play Duell beginnt: kickendes Team muss zuerst überbieten
+      state.kickoffBigPlayTarget = target;
+      state.kickoffBigPlayMarkers = returnMarkersOnTarget;
+      state.kickoffBigPlayTurn = 'kick';
+      state.activeTeam=kickTeam;
+      resetRound();
+      state.phase='kickoffBigPlay';
+      addHistory(`Return-Team erzielt ${returnMarkersOnTarget} Marker auf ${fieldName(target)} – Big Play! ${teamName(kickTeam)} muss im Big-Play-Duell überbieten. (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}).`, 'bigplay', returnTeam);
+      return;
+    }
 
     if (returnSucceeded && target!=='bull') {
       // Prüfe auf Return-Yards: benachbartes Feld mit höherer Schrittzahl (Laufspielzug-Regel)
@@ -657,7 +754,7 @@
       }
     }
 
-    // Kein Return-Yards: Ballbesitz auf dem Landefeld ohne Raumgewinn
+    // Kein Return-Yards: Ballbesitz auf dem Landefeld ohne Raumgewinn → Special Teams
     state.kickoffStage='special';
     if (returnSucceeded) {
       addHistory(`${teamName(returnTeam)} fängt den Kickoff auf ${fieldName(target)} (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}). Kein Raumgewinn.`, 'kickoff', returnTeam);
@@ -678,6 +775,18 @@
       .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
       .join(', ');
 
+    // Prüfe auf Big Play bei Special Teams (>=5 Marker auf dem Landefeld)
+    if (markers>=5 && target!=='bull') {
+      state.kickoffBigPlayTarget = target;
+      state.kickoffBigPlayMarkers = markers;
+      state.kickoffBigPlayTurn = 'return';
+      state.activeTeam=returnTeam;
+      resetRound();
+      state.phase='kickoffBigPlay';
+      addHistory(`Special Teams erzielt ${markers} Marker auf ${fieldName(target)} – Big Play! ${teamName(returnTeam)} muss im Big-Play-Duell überbieten. (Special: ${specialDetails}).`, 'bigplay', kickTeam);
+      return;
+    }
+
     if (markers>=5) {
       // Big Play für kickendes Team – Fumble!
       state.possession=kickTeam;
@@ -690,6 +799,9 @@
     resetRound();
     state.kickoffHits = {};
     state.kickoffTeam = null;
+    state.kickoffBigPlayTarget = null;
+    state.kickoffBigPlayMarkers = 0;
+    state.kickoffBigPlayTurn = null;
     state.phase='regular';
     state.mode='run';
     state.kickoffStage='done';
