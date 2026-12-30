@@ -747,6 +747,20 @@
     if (!svg) return;
     svg.replaceChildren();
 
+    // Visualize markers for each team on the dartboard
+    const markerData = { orange: {}, blue: {} };
+    // Collect marker data from state.offenseHits for offense and defense
+    if (state.offenseHits) {
+      Object.entries(state.offenseHits).forEach(([field, count]) => {
+        if (!count) return;
+        // Assume offense team for now (can be extended for defense if needed)
+        markerData[state.activeTeam][field] = count;
+      });
+    }
+    // Optionally: Add defense markers if tracked separately
+    // Example: markerData[TEAM.BLUE][field] = ...
+
+
     svg.appendChild(svgElement('circle',{cx:250,cy:250,r:238,class:'board-back'}));
 
     const rings=[
@@ -784,6 +798,19 @@
 
     DARTBOARD_ORDER.forEach((field,index)=>{
       const point=polarPoint(232,index*18);
+      // Draw marker numbers for each team if present
+      ['orange','blue'].forEach(team => {
+        if (markerData[team][field]) {
+          svg.appendChild(svgElement('text', {
+            x: point.x,
+            y: point.y + (team === 'orange' ? -18 : 18),
+            class: `board-marker-number marker-${team}`,
+            'text-anchor': 'middle',
+            'dominant-baseline': 'central',
+            'aria-label': `Marker ${markerData[team][field]} für Team ${team.charAt(0).toUpperCase() + team.slice(1)}`
+          })).textContent = String(markerData[team][field]);
+        }
+      });
       const label=svgElement('text',{x:point.x,y:point.y,class:'board-number','text-anchor':'middle','dominant-baseline':'central','aria-hidden':'true'});
       label.textContent=String(field);
       svg.appendChild(label);

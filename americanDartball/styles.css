@@ -89,6 +89,8 @@
 .board-outer-bull { fill: #16834f; stroke: #0a0c0e; stroke-width: 2; cursor: pointer; }
 .board-bull { fill: #bd292d; stroke: #080a0c; stroke-width: 2; cursor: pointer; }
 .board-number { fill: #f7f5ef; font: 800 17px Arial, sans-serif; pointer-events: none; paint-order: stroke; stroke: #090b0d; stroke-width: 3px; stroke-linejoin: round; }
+.board-marker-number.marker-orange { fill: var(--orange); font: 800 18px Arial, sans-serif; stroke: #fff3; stroke-width: 2px; paint-order: stroke; pointer-events: none; }
+.board-marker-number.marker-blue { fill: var(--blue); font: 800 18px Arial, sans-serif; stroke: #fff3; stroke-width: 2px; paint-order: stroke; pointer-events: none; }
 .ball-marker { font: 26px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; paint-order: stroke; stroke: #111820; stroke-width: 2px; pointer-events: none; }
 .board-action-face { fill: #252c35; stroke: #697482; stroke-width: 1.5; transition: filter .12s ease; }
 .board-action-label { fill: #fff; font: 800 13px Arial, sans-serif; pointer-events: none; }
