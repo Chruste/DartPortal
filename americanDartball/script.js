@@ -747,6 +747,19 @@
     if (!svg) return;
     svg.replaceChildren();
 
+    const defs=svgElement('defs');
+    const boardClip=svgElement('clipPath',{id:'americanBoardCircleClip'});
+    boardClip.appendChild(svgElement('circle',{cx:250,cy:250,r:238}));
+    defs.appendChild(boardClip);
+    [['orangeGoalGlow','#f28c28'],['blueGoalGlow','#2585e8']].forEach(([id,color])=>{
+      const gradient=svgElement('radialGradient',{id,cx:'50%',cy:'50%',r:'50%'});
+      gradient.appendChild(svgElement('stop',{offset:'0%', 'stop-color':color,'stop-opacity':'.48'}));
+      gradient.appendChild(svgElement('stop',{offset:'48%', 'stop-color':color,'stop-opacity':'.20'}));
+      gradient.appendChild(svgElement('stop',{offset:'100%', 'stop-color':color,'stop-opacity':'0'}));
+      defs.appendChild(gradient);
+    });
+    svg.appendChild(defs);
+
     // Visualize markers for each team on the dartboard
     const markerData = { orange: {}, blue: {} };
     // Collect marker data from state.offenseHits for offense and defense
@@ -761,7 +774,24 @@
     // Example: markerData[TEAM.BLUE][field] = ...
 
 
+    const orangeGoal=state.possession===TEAM.ORANGE?state.attackingGoal:(state.attackingGoal===11?6:11);
+    const blueGoal=state.possession===TEAM.BLUE?state.attackingGoal:(state.attackingGoal===11?6:11);
+    const floodlights=svgElement('g',{'clip-path':'url(#americanBoardCircleClip)','class':'goal-floodlights'});
+    if (state.coinResolved) {
+      [
+        {goal:orangeGoal,gradient:'orangeGoalGlow'},
+        {goal:blueGoal,gradient:'blueGoalGlow'}
+      ].forEach(({goal,gradient})=>{
+        const index=DARTBOARD_ORDER.indexOf(goal);
+        if(index>=0) {
+          const point=polarPoint(252,index*18);
+          floodlights.appendChild(svgElement('circle',{cx:point.x,cy:point.y,r:210,class:'goal-floodlight',fill:`url(#${gradient})`,'aria-hidden':'true'}));
+        }
+      });
+    }
+
     svg.appendChild(svgElement('circle',{cx:250,cy:250,r:238,class:'board-back'}));
+    svg.appendChild(floodlights);
 
     const rings=[
       {inner:196,outer:224,multiplier:'D',label:'Double',classes:['board-red','board-green']},
@@ -770,11 +800,9 @@
       {inner:42,outer:96,multiplier:'s',label:'Single',classes:['board-black','board-cream']}
     ];
 
-    const targetTeamClass=state.activeTeam===TEAM.ORANGE?'team-orange-target':'team-blue-target';
     rings.forEach(ring=>DARTBOARD_ORDER.forEach((field,index)=>{
       const center=index*18;
-      const targetHighlight=state.ballField!==null&&Number(state.ballField)===field?` target-highlight ${targetTeamClass}`:'';
-      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}${targetHighlight}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
+      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
       path.appendChild(svgElement('title')).textContent=`${ring.label} ${field}`;
       svg.appendChild(path);
     }));
