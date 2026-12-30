@@ -29,9 +29,10 @@
       gameType:'american_dartball', quarter:1, status:'ready', timeout:false,
       quarterStartedAt:null, timeRemainingMs:15*60*1000,
       scores:{orange:0,blue:0}, activeTeam:TEAM.ORANGE, possession:TEAM.ORANGE,
-      ballField:'bull', ballPosition:'bull', ballCoordinates:null,
+      ballField:null, ballPosition:'none', ballCoordinates:null,
       attackingGoal:11, lane:'upper', losField:6, losStep:0,
       coinWinner:null, coinResolved:false,
+      kickoffStage:null, kickoffMarkers:0, kickoffTarget:null, returnTeam:null,
       down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
       offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run',
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
@@ -51,9 +52,9 @@
       scores:{orange:Math.max(0,Number(raw.scores?.orange)||0),blue:Math.max(0,Number(raw.scores?.blue)||0)},
       activeTeam:raw.activeTeam===TEAM.BLUE?TEAM.BLUE:TEAM.ORANGE,
       possession:raw.possession===TEAM.ORANGE||raw.possession===TEAM.BLUE?raw.possession:null,
-      ballField:raw.ballField=== 'bull' ? 'bull' : (Number.isInteger(Number(raw.ballField)) ? Number(raw.ballField) : 'bull'),
-      ballPosition:typeof raw.ballPosition==='string'?raw.ballPosition:'bull',
-      losField:Number.isInteger(Number(raw.losField))?Number(raw.losField):6,
+      ballField:raw.ballField==='bull'||raw.ballField===null?raw.ballField:(Number.isInteger(Number(raw.ballField))?Number(raw.ballField):null),
+      ballPosition:typeof raw.ballPosition==='string'?raw.ballPosition:(raw.ballField==null?'none':'bull'),
+      losField:raw.losField===null?null:(Number.isInteger(Number(raw.losField))?Number(raw.losField):6),
       losStep:Math.max(0,Math.min(11,Number(raw.losStep)||0)),
       coinWinner:raw.coinWinner===TEAM.ORANGE||raw.coinWinner===TEAM.BLUE?raw.coinWinner:null,
       coinResolved:Boolean(raw.coinResolved),
@@ -427,10 +428,11 @@
     startClock();
 
     if (state.phase==='coin'||state.phase==='kickoff') {
-      if (hit.kind==='miss') return false;
-      if (!state.offenseHits[state.mode]) state.offenseHits[state.mode]={};
-      const key=hit.kind==='bull'?'bull':String(hit.field);
-      state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+        state.kickoffLastField=key;
+      }
       state.roundDarts++;
       if (state.roundDarts>=3) finishKickoff();
       return true;
@@ -486,13 +488,28 @@
   }
 
   function finishKickoff() {
-    let target=null,max=-1,last=null;
+    let target=null;
+    let max=-1;
+
     for (const key of Object.keys(state.offenseHits)) {
       const markers=Number(state.offenseHits[key]||0);
-      if (markers>max) { max=markers; target=key==='bull'?'bull':Number(key); }
+      if (markers>max) max=markers;
     }
+
+    for (const key of Object.keys(state.offenseHits)) {
+      const markers=Number(state.offenseHits[key]||0);
+      if (markers!==max) continue;
+      const field=key==='bull'?'bull':Number(key);
+      const step=field==='bull'?11:getStep(field);
+      if (!target) target=field;
+      else {
+        const targetStep=target==='bull'?11:getStep(target);
+        if (step>targetStep||(step===targetStep&&state.kickoffLastField===key)) target=field;
+      }
+    }
+
     if (target==='bull') {
-      const returnTeam=state.possession;
+      const returnTeam=state.returnTeam;
       const field=state.attackingGoal===11?4:9;
       setBallField(field,`S${field}`);
       state.losField=field;
@@ -500,19 +517,26 @@
       state.possession=returnTeam;
       state.activeTeam=returnTeam;
       state.down=1;
+      resetRound();
+      state.phase='regular';
+      state.mode='run';
       addHistory(`Touchback. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
     } else if (target) {
+      setBallField(target,`S${target}`);
       state.losField=target;
       state.losStep=getStep(target);
-      setBallField(target,`S${target}`);
-      state.possession=state.possession===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-      state.activeTeam=state.possession;
+      state.possession=state.returnTeam;
+      state.activeTeam=state.returnTeam;
       state.down=1;
-      addHistory(`Kickoff landet auf ${fieldName(target)}.`, 'kickoff', state.activeTeam);
+      resetRound();
+      state.phase='regular';
+      state.mode='run';
+      addHistory(`Kickoff landet auf ${fieldName(target)}. ${teamName(state.returnTeam)} übernimmt den Ballbesitz.`, 'kickoff', state.returnTeam);
+    } else {
+      resetRound();
+      state.phase='regular';
+      state.mode='run';
     }
-    resetRound();
-    state.phase='regular';
-    state.mode='run';
   }
 
   function finishFieldGoal() {
@@ -619,22 +643,29 @@
     snapshot();
     const receiver=coinSelection.receiveChoice==='receive'?winner:(winner===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE);
     const loserGoal=coinSelection.goalChoice;
-    const receiverGoal=loserGoal===11?6:11;
+    const loserOwnGoal=loserGoal===11?6:11;
+    const receiverGoal=loserOwnGoal===11?6:11;
+    const kicker=receiver===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
 
     state.possession=receiver;
-    state.activeTeam=receiver===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    state.activeTeam=kicker;
     state.attackingGoal=receiverGoal;
     state.lane='upper';
-    state.losField=receiverGoal===11?6:11;
+    state.losField=null;
     state.losStep=0;
     state.down=1;
     state.yardsToGo=10;
     state.coinWinner=winner;
     state.coinResolved=true;
+    state.kickoffStage='kick';
+    state.kickoffMarkers=0;
+    state.kickoffTarget=null;
+    state.kickoffLastField=null;
+    state.returnTeam=receiver;
     resetRound();
     state.phase='kickoff';
     state.mode='kickoff';
-    setBallField(state.losField,`S${state.losField}`);
+    setBallField(null,'none');
 
     addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(loser)} greift auf der ${loserGoal}-Linie an.`, 'coin', winner);
     $('coinFlipPanel').hidden=true;
@@ -685,7 +716,8 @@
   }
 
   function possessionText() {
-    if (!state.possession) return `Ball auf ${fieldName(state.ballField)}`;
+    if (state.phase==='kickoff') return `Kickoff · ${teamName(state.activeTeam)} kickt`;
+    if (!state.possession) return state.ballField?`Ball auf ${fieldName(state.ballField)}`:'Kickoff wird vorbereitet';
     return `Ballbesitz ${teamName(state.possession)} auf ${fieldName(state.ballField)} · ${state.down}. Down`;
   }
 

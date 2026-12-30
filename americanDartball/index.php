@@ -68,8 +68,8 @@ include __DIR__ . '/../header.php';
       <fieldset>
         <legend id="coinGoalLegend">Verliererteam wählt die Goal-Line</legend>
         <div class="adb-choice-grid">
-          <button type="button" data-coin-choice="goal11">Angriff auf die 11</button>
-          <button type="button" data-coin-choice="goal6">Angriff auf die 6</button>
+          <button type="button" data-coin-choice="goal11">Auf die 11 angreifen (eigene 0-Yard-Linie ist die 6)</button>
+          <button type="button" data-coin-choice="goal6">Auf die 6 angreifen (eigene 0-Yard-Linie ist die 11)</button>
         </div>
       </fieldset>
       <button id="confirmCoinFlipBtn" class="adb-confirm-button" type="button" disabled>Auswahl bestätigen</button>
