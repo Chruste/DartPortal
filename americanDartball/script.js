@@ -34,7 +34,7 @@
       coinWinner:null, coinResolved:false,
       kickoffStage:null, kickoffMarkers:0, kickoffTarget:null, returnTeam:null,
       down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
-      offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run',
+      offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run', offenseTeam:null,
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
       continuationAllowed:false, continuationRunOnly:false,
       originalDownPreserved:true, history:[], eventNo:0
@@ -140,6 +140,7 @@
     state.offenseHits={};
     state.offenseMarkerCount=0;
     state.offenseTarget=null;
+    state.offenseTeam=null;
     state.defenseMarkerCount=0;
   }
 
@@ -152,6 +153,7 @@
     const key=hit.kind==='bull'?'bull':String(hit.field);
     state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
     state.offenseMarkerCount+=hit.marker;
+    state.offenseTeam=state.activeTeam;
   }
 
   function evaluateRun() {
@@ -432,6 +434,7 @@
       if (hit.kind!=='miss') {
         const key=hit.kind==='bull'?'bull':String(hit.field);
         state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+        state.offenseTeam=state.activeTeam;
         state.kickoffLastField=key;
       }
       state.roundDarts++;
@@ -767,8 +770,7 @@
     if (state.offenseHits) {
       Object.entries(state.offenseHits).forEach(([field, count]) => {
         if (!count) return;
-        // Assume offense team for now (can be extended for defense if needed)
-        markerData[state.activeTeam][field] = count;
+        markerData[state.offenseTeam||state.activeTeam][field] = count;
       });
     }
     // Optionally: Add defense markers if tracked separately
@@ -834,6 +836,24 @@
     missAction.appendChild(svgElement('text',{x:432,y:470,class:'board-action-label','text-anchor':'middle','dominant-baseline':'central'})).textContent='Fehlwurf';
     svg.appendChild(missAction);
 
+    let ballX=250,ballY=250;
+    if (state.ballPosition==='25') {
+      ballX=250; ballY=220;
+    } else if (state.ballPosition==='bull') {
+      ballX=250; ballY=250;
+    } else if (state.ballField!=='bull') {
+      const index=DARTBOARD_ORDER.indexOf(Number(state.ballField));
+      if (index>=0) {
+        const match=String(state.ballPosition).match(/^([sSDT])(?:20|1[0-9]|[1-9])$/);
+        const radius=match?({D:210,S:164,T:114,s:69}[match[1]??'S']||164):164;
+        const point=polarPoint(radius,index*18);
+        ballX=point.x; ballY=point.y;
+      }
+    }
+    const marker=svgElement('text',{x:ballX,y:ballY,class:'ball-marker','text-anchor':'middle','dominant-baseline':'central','aria-label':'American Football auf der Ballposition'});
+    marker.textContent='🏈';
+    svg.appendChild(marker);
+
     DARTBOARD_ORDER.forEach((field,index)=>{
       const point=polarPoint(232,index*18);
       // Draw marker numbers for each team if present
@@ -853,24 +873,6 @@
       label.textContent=String(field);
       svg.appendChild(label);
     });
-
-    let ballX=250,ballY=250;
-    if (state.ballPosition==='25') {
-      ballX=250; ballY=220;
-    } else if (state.ballPosition==='bull') {
-      ballX=250; ballY=250;
-    } else if (state.ballField!=='bull') {
-      const index=DARTBOARD_ORDER.indexOf(Number(state.ballField));
-      if (index>=0) {
-        const match=String(state.ballPosition).match(/^([sSDT])(?:20|1[0-9]|[1-9])$/);
-        const radius=match?({D:210,S:164,T:114,s:69}[match[1]??'S']||164):164;
-        const point=polarPoint(radius,index*18);
-        ballX=point.x; ballY=point.y;
-      }
-    }
-    const marker=svgElement('text',{x:ballX,y:ballY,class:'ball-marker','text-anchor':'middle','dominant-baseline':'central','aria-label':'American Football auf der Ballposition'});
-    marker.textContent='🏈';
-    svg.appendChild(marker);
   }
 
   function render() {
