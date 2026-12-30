@@ -37,6 +37,7 @@
       offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run', offenseTeam:null,
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
       returnHits:{}, returnMarkers:0,
+      kickoffHits:{}, kickoffTeam:null,
       continuationAllowed:false, continuationRunOnly:false,
       originalDownPreserved:true, history:[], eventNo:0
     };
@@ -65,6 +66,8 @@
       offenseHits:raw.offenseHits&&typeof raw.offenseHits==='object'?raw.offenseHits:{},
       returnHits:raw.returnHits&&typeof raw.returnHits==='object'?raw.returnHits:{},
       returnMarkers:Math.max(0,Number(raw.returnMarkers)||0),
+      kickoffHits:raw.kickoffHits&&typeof raw.kickoffHits==='object'?raw.kickoffHits:{},
+      kickoffTeam:raw.kickoffTeam===TEAM.ORANGE||raw.kickoffTeam===TEAM.BLUE?raw.kickoffTeam:null,
       history:Array.isArray(raw.history)?raw.history.slice(-200):[],
       eventNo:Math.max(0,Number(raw.eventNo)||0)
     };
@@ -543,6 +546,15 @@
     state.kickoffTarget = target === 'bull' ? 'bull' : Number(target);
     state.kickoffMarkers = Math.max(0,max);
 
+    // Kickoff-Marker für die Return-Offense sichtbar halten
+    state.kickoffHits = { ...state.offenseHits };
+    state.kickoffTeam = state.offenseTeam;
+
+    const kickoffDetails = Object.entries(state.offenseHits)
+      .filter(([,count]) => count > 0)
+      .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
+      .join(', ');
+
     if (target==='bull') {
       // Touchback: kein Return, keine Special-Teams-Darts
       const returnTeam=state.returnTeam;
@@ -554,10 +566,12 @@
       state.activeTeam=returnTeam;
       state.down=1;
       resetRound();
+      state.kickoffHits = {};
+      state.kickoffTeam = null;
       state.phase='regular';
       state.mode='run';
       state.kickoffStage='done';
-      addHistory(`Touchback. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
+      addHistory(`Touchback (${kickoffDetails || 'keine Treffer'}). ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
     } else if (target!==null) {
       setBallField(target,`S${target}`);
       state.losField=target;
@@ -570,7 +584,7 @@
       state.kickoffStage='return';
       state.returnHits={};
       state.returnMarkers=0;
-      addHistory(`Kickoff landet auf ${fieldName(target)}. ${teamName(state.returnTeam)} wirft den Return.`, 'kickoff', state.returnTeam);
+      addHistory(`Kickoff landet auf ${fieldName(target)} (${kickoffDetails || 'keine Treffer'}). ${teamName(state.returnTeam)} wirft den Return.`, 'kickoff', state.returnTeam);
     } else {
       // Keine Treffer: Touchback-Regel als Fallback
       const returnTeam=state.returnTeam;
@@ -582,6 +596,8 @@
       state.activeTeam=returnTeam;
       state.down=1;
       resetRound();
+      state.kickoffHits = {};
+      state.kickoffTeam = null;
       state.phase='regular';
       state.mode='run';
       state.kickoffStage='done';
@@ -603,6 +619,15 @@
     state.yardsToGo=10;
 
     const returnSucceeded = state.returnMarkers >= state.kickoffMarkers;
+
+    const kickoffDetails = Object.entries(state.kickoffHits)
+      .filter(([,count]) => count > 0)
+      .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
+      .join(', ');
+    const returnDetails = Object.entries(state.returnHits)
+      .filter(([,count]) => count > 0)
+      .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
+      .join(', ');
 
     if (returnSucceeded && target!=='bull') {
       // Prüfe auf Return-Yards: benachbartes Feld mit höherer Schrittzahl (Laufspielzug-Regel)
@@ -627,7 +652,7 @@
         state.mode='run';
         state.phase='kickoffSpecial';
         resetRound();
-        addHistory(`${teamName(returnTeam)} fängt den Kickoff und läuft bis ${fieldName(returnField)} (+${gain*10} Yards). Neues First Down.`, 'kickoff', returnTeam);
+        addHistory(`${teamName(returnTeam)} fängt den Kickoff und läuft bis ${fieldName(returnField)} (+${gain*10} Yards) (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}). Neues First Down.`, 'kickoff', returnTeam);
         return;
       }
     }
@@ -635,9 +660,9 @@
     // Kein Return-Yards: Ballbesitz auf dem Landefeld ohne Raumgewinn
     state.kickoffStage='special';
     if (returnSucceeded) {
-      addHistory(`${teamName(returnTeam)} fängt den Kickoff auf ${fieldName(target)}. Kein Raumgewinn.`, 'kickoff', returnTeam);
+      addHistory(`${teamName(returnTeam)} fängt den Kickoff auf ${fieldName(target)} (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}). Kein Raumgewinn.`, 'kickoff', returnTeam);
     } else {
-      addHistory(`${teamName(returnTeam)} verfehlt den Fang. Ball auf ${fieldName(target)} ohne Return-Yards.`, 'kickoff', returnTeam);
+      addHistory(`${teamName(returnTeam)} verfehlt den Fang auf ${fieldName(target)} (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}). Ball ohne Return-Yards.`, 'kickoff', returnTeam);
     }
   }
 
@@ -648,16 +673,23 @@
     const key=target==='bull'?'bull':String(target);
     const markers=Number(state.offenseHits[key]||0);
 
+    const specialDetails = Object.entries(state.offenseHits)
+      .filter(([,count]) => count > 0)
+      .map(([field, count]) => `${count} Marker auf ${fieldName(field)}`)
+      .join(', ');
+
     if (markers>=5) {
       // Big Play für kickendes Team – Fumble!
       state.possession=kickTeam;
       state.activeTeam=kickTeam;
-      addHistory(`${teamName(kickTeam)} erzwingt einen Fumble beim Kickoff-Return und übernimmt den Ball auf ${fieldName(target)}.`, 'turnover', kickTeam);
+      addHistory(`${teamName(kickTeam)} erzwingt einen Fumble beim Kickoff-Return ${specialDetails ? `(${specialDetails})` : ''} und übernimmt den Ball auf ${fieldName(target)}.`, 'turnover', kickTeam);
     } else {
       state.possession=returnTeam;
       state.activeTeam=returnTeam;
     }
     resetRound();
+    state.kickoffHits = {};
+    state.kickoffTeam = null;
     state.phase='regular';
     state.mode='run';
     state.kickoffStage='done';
@@ -891,6 +923,13 @@
       Object.entries(state.offenseHits).forEach(([field, count]) => {
         if (!count) return;
         markerData[state.offenseTeam||state.activeTeam][field] = count;
+      });
+    }
+    // Keep kickoff markers visible for the return offense until kickoff is fully done
+    if (state.kickoffHits) {
+      Object.entries(state.kickoffHits).forEach(([field, count]) => {
+        if (!count) return;
+        markerData[state.kickoffTeam||state.activeTeam][field] = (markerData[state.kickoffTeam||state.activeTeam][field] || 0) + count;
       });
     }
     // Optionally: Add defense markers if tracked separately
