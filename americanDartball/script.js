@@ -753,8 +753,8 @@
     defs.appendChild(boardClip);
     [['orangeGoalGlow','#f28c28'],['blueGoalGlow','#2585e8']].forEach(([id,color])=>{
       const gradient=svgElement('radialGradient',{id,cx:'50%',cy:'50%',r:'50%'});
-      gradient.appendChild(svgElement('stop',{offset:'0%', 'stop-color':color,'stop-opacity':'.48'}));
-      gradient.appendChild(svgElement('stop',{offset:'48%', 'stop-color':color,'stop-opacity':'.20'}));
+      gradient.appendChild(svgElement('stop',{offset:'0%', 'stop-color':color,'stop-opacity':'.68'}));
+      gradient.appendChild(svgElement('stop',{offset:'48%', 'stop-color':color,'stop-opacity':'.32'}));
       gradient.appendChild(svgElement('stop',{offset:'100%', 'stop-color':color,'stop-opacity':'0'}));
       defs.appendChild(gradient);
     });
@@ -774,10 +774,13 @@
     // Example: markerData[TEAM.BLUE][field] = ...
 
 
-    const orangeGoal=state.possession===TEAM.ORANGE?state.attackingGoal:(state.attackingGoal===11?6:11);
-    const blueGoal=state.possession===TEAM.BLUE?state.attackingGoal:(state.attackingGoal===11?6:11);
+    const loser=state.coinWinner===TEAM.ORANGE?TEAM.BLUE:(state.coinWinner===TEAM.BLUE?TEAM.ORANGE:null);
+    const loserGoal=state.attackingGoal===11?11:6;
+    const winnerGoal=loserGoal===11?6:11;
+    const orangeGoal=loser===TEAM.ORANGE?loserGoal:winnerGoal;
+    const blueGoal=loser===TEAM.BLUE?loserGoal:winnerGoal;
     const floodlights=svgElement('g',{'clip-path':'url(#americanBoardCircleClip)','class':'goal-floodlights'});
-    if (state.coinResolved) {
+    if (state.coinResolved&&loser) {
       [
         {goal:orangeGoal,gradient:'orangeGoalGlow'},
         {goal:blueGoal,gradient:'blueGoalGlow'}
@@ -791,7 +794,6 @@
     }
 
     svg.appendChild(svgElement('circle',{cx:250,cy:250,r:238,class:'board-back'}));
-    svg.appendChild(floodlights);
 
     const rings=[
       {inner:196,outer:224,multiplier:'D',label:'Double',classes:['board-red','board-green']},
@@ -800,12 +802,16 @@
       {inner:42,outer:96,multiplier:'s',label:'Single',classes:['board-black','board-cream']}
     ];
 
+    const targetTeamClass=state.activeTeam===TEAM.ORANGE?'team-orange-target':'team-blue-target';
     rings.forEach(ring=>DARTBOARD_ORDER.forEach((field,index)=>{
       const center=index*18;
-      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
+      const targetHighlight=state.ballField!==null&&Number(state.ballField)===field?` target-highlight ${targetTeamClass}`:'';
+      const path=svgElement('path',{d:sectorPath(ring.inner,ring.outer,center-9,center+9),class:`board-wedge ${ring.classes[index%2]}${targetHighlight}`,'data-hit':ring.multiplier+field,'tabindex':'0',role:'button','aria-label':`${ring.label} ${field}`});
       path.appendChild(svgElement('title')).textContent=`${ring.label} ${field}`;
       svg.appendChild(path);
     }));
+
+    svg.appendChild(floodlights);
 
     const bullTargetHighlight=state.ballField==='bull'?` target-highlight ${targetTeamClass}`:'';
     const outerBull=svgElement('circle',{cx:250,cy:250,r:42,class:`board-outer-bull${bullTargetHighlight}`,'data-hit':'25',tabindex:'0',role:'button','aria-label':'Single Bull 25'});
