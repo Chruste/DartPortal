@@ -426,6 +426,7 @@
     snapshot();
     const manual=eventMeta.source!=='scolia_ws';
     startClock();
+    const done=()=>{render();return true;};
 
     if (state.phase==='coin'||state.phase==='kickoff') {
       if (hit.kind!=='miss') {
@@ -435,7 +436,7 @@
       }
       state.roundDarts++;
       if (state.roundDarts>=3) finishKickoff();
-      return true;
+      return done();
     }
 
     if (state.phase==='regular'||state.phase==='continuation') {
@@ -443,13 +444,13 @@
         if (hit.kind!=='miss') addMarker(hit);
         state.roundDarts++;
         if (state.roundDarts>=3) finishContinuation();
-        return true;
+        return done();
       }
       if (state.phase==='regular') {
         processOffenseHit(hit);
         state.roundDarts++;
         if (state.roundDarts>=3) finishOffenseRound();
-        return true;
+        return done();
       }
     }
 
@@ -457,21 +458,21 @@
       processDefenseHit(hit);
       state.roundDarts++;
       if (state.roundDarts>=3) finishDefenseRound();
-      return true;
+      return done();
     }
 
     if (state.phase==='bigplay') {
       processBigPlayHit(hit);
       state.roundDarts++;
       if (state.roundDarts>=3) finishBigPlayRound();
-      return true;
+      return done();
     }
 
     if (state.phase==='fieldgoal') {
       if (hit.field===20) state.offenseMarkerCount+=hit.kind==='bull'?0:hit.marker;
       state.roundDarts++;
       if (state.roundDarts>=3) finishFieldGoal();
-      return true;
+      return done();
     }
 
     if (state.phase==='pat'||state.phase==='2pc') {
@@ -481,10 +482,10 @@
         if (state.phase==='2pc') evaluatePass();
         finishExtraPoint();
       }
-      return true;
+      return done();
     }
 
-    return true;
+    return done();
   }
 
   function finishKickoff() {
