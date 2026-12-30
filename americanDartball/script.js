@@ -36,6 +36,7 @@
       down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
       offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run', offenseTeam:null,
       defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
+      returnHits:{}, returnMarkers:0,
       continuationAllowed:false, continuationRunOnly:false,
       originalDownPreserved:true, history:[], eventNo:0
     };
@@ -62,6 +63,8 @@
       yardsToGo:Math.max(0,Number(raw.yardsToGo)||10),
       roundDarts:Math.max(0,Math.min(3,Number(raw.roundDarts)||0)),
       offenseHits:raw.offenseHits&&typeof raw.offenseHits==='object'?raw.offenseHits:{},
+      returnHits:raw.returnHits&&typeof raw.returnHits==='object'?raw.returnHits:{},
+      returnMarkers:Math.max(0,Number(raw.returnMarkers)||0),
       history:Array.isArray(raw.history)?raw.history.slice(-200):[],
       eventNo:Math.max(0,Number(raw.eventNo)||0)
     };
@@ -141,6 +144,8 @@
     state.offenseMarkerCount=0;
     state.offenseTarget=null;
     state.offenseTeam=null;
+    state.returnHits={};
+    state.returnMarkers=0;
     state.defenseMarkerCount=0;
   }
 
@@ -438,7 +443,34 @@
         state.kickoffLastField=key;
       }
       state.roundDarts++;
-      if (state.roundDarts>=3) finishKickoff();
+      if (state.roundDarts>=3) finishKickoffKick();
+      return done();
+    }
+
+    if (state.phase==='kickoffReturn') {
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        state.returnHits[key]=(state.returnHits[key]||0)+hit.marker;
+        const fieldNum=key==='bull'?'bull':Number(key);
+        if (fieldNum===state.kickoffTarget) {
+          state.returnMarkers+=hit.marker;
+        }
+      }
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishKickoffReturn();
+      return done();
+    }
+
+    if (state.phase==='kickoffSpecial') {
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        const fieldNum=key==='bull'?'bull':Number(key);
+        if (fieldNum===state.losField || (hit.kind==='bull'&&state.losField==='bull')) {
+          state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
+        }
+      }
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishKickoffSpecial();
       return done();
     }
 
@@ -491,28 +523,28 @@
     return done();
   }
 
-  function finishKickoff() {
+  function finishKickoffKick() {
     let target=null;
     let max=-1;
 
     for (const key of Object.keys(state.offenseHits)) {
       const markers=Number(state.offenseHits[key]||0);
-      if (markers>max) max=markers;
-    }
-
-    for (const key of Object.keys(state.offenseHits)) {
-      const markers=Number(state.offenseHits[key]||0);
-      if (markers!==max) continue;
-      const field=key==='bull'?'bull':Number(key);
-      const step=field==='bull'?11:getStep(field);
-      if (!target) target=field;
-      else {
+      if (markers>max) { max=markers; target=key; }
+      else if (markers===max && target!==null) {
+        const field=key==='bull'?'bull':Number(key);
+        const step=field==='bull'?11:getStep(field);
         const targetStep=target==='bull'?11:getStep(target);
-        if (step>targetStep||(step===targetStep&&state.kickoffLastField===key)) target=field;
+        if (step>targetStep || (step===targetStep && state.kickoffLastField===key)) {
+          target=key;
+        }
       }
     }
 
+    state.kickoffTarget = target === 'bull' ? 'bull' : Number(target);
+    state.kickoffMarkers = Math.max(0,max);
+
     if (target==='bull') {
+      // Touchback: kein Return, keine Special-Teams-Darts
       const returnTeam=state.returnTeam;
       const field=state.attackingGoal===11?4:9;
       setBallField(field,`S${field}`);
@@ -524,8 +556,9 @@
       resetRound();
       state.phase='regular';
       state.mode='run';
+      state.kickoffStage='done';
       addHistory(`Touchback. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
-    } else if (target) {
+    } else if (target!==null) {
       setBallField(target,`S${target}`);
       state.losField=target;
       state.losStep=getStep(target);
@@ -533,14 +566,101 @@
       state.activeTeam=state.returnTeam;
       state.down=1;
       resetRound();
-      state.phase='regular';
-      state.mode='run';
-      addHistory(`Kickoff landet auf ${fieldName(target)}. ${teamName(state.returnTeam)} übernimmt den Ballbesitz.`, 'kickoff', state.returnTeam);
+      state.phase='kickoffReturn';
+      state.kickoffStage='return';
+      state.returnHits={};
+      state.returnMarkers=0;
+      addHistory(`Kickoff landet auf ${fieldName(target)}. ${teamName(state.returnTeam)} wirft den Return.`, 'kickoff', state.returnTeam);
     } else {
+      // Keine Treffer: Touchback-Regel als Fallback
+      const returnTeam=state.returnTeam;
+      const field=state.attackingGoal===11?4:9;
+      setBallField(field,`S${field}`);
+      state.losField=field;
+      state.losStep=getStep(field);
+      state.possession=returnTeam;
+      state.activeTeam=returnTeam;
+      state.down=1;
       resetRound();
       state.phase='regular';
       state.mode='run';
+      state.kickoffStage='done';
+      addHistory(`Kein Kickoff-Treffer. ${teamName(returnTeam)} beginnt auf ${fieldName(field)}.`, 'kickoff', returnTeam);
     }
+  }
+
+  function finishKickoffReturn() {
+    const returnTeam=state.returnTeam;
+    const kickTeam=returnTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    const target=state.kickoffTarget;
+
+    setBallField(target,`S${target}`);
+    state.losField=target;
+    state.losStep=getStep(target);
+    state.possession=returnTeam;
+    state.activeTeam=returnTeam;
+    state.down=1;
+    state.yardsToGo=10;
+
+    const returnSucceeded = state.returnMarkers >= state.kickoffMarkers;
+
+    if (returnSucceeded && target!=='bull') {
+      // Prüfe auf Return-Yards: benachbartes Feld mit höherer Schrittzahl (Laufspielzug-Regel)
+      const targetStep=getStep(target);
+      let returnField=null;
+      let returnStep=-1;
+
+      for (const key of Object.keys(state.returnHits)) {
+        if (key==='bull') continue;
+        const field=Number(key);
+        const fieldStep=getStep(field);
+        if (fieldStep===targetStep+1 && fieldStep>returnStep) {
+          returnField=field;
+          returnStep=fieldStep;
+        }
+      }
+
+      if (returnField!==null) {
+        const gain=returnStep-targetStep;
+        state.losField=returnField;
+        state.losStep=returnStep;
+        state.mode='run';
+        state.phase='kickoffSpecial';
+        resetRound();
+        addHistory(`${teamName(returnTeam)} fängt den Kickoff und läuft bis ${fieldName(returnField)} (+${gain*10} Yards). Neues First Down.`, 'kickoff', returnTeam);
+        return;
+      }
+    }
+
+    // Kein Return-Yards: Ballbesitz auf dem Landefeld ohne Raumgewinn
+    state.kickoffStage='special';
+    if (returnSucceeded) {
+      addHistory(`${teamName(returnTeam)} fängt den Kickoff auf ${fieldName(target)}. Kein Raumgewinn.`, 'kickoff', returnTeam);
+    } else {
+      addHistory(`${teamName(returnTeam)} verfehlt den Fang. Ball auf ${fieldName(target)} ohne Return-Yards.`, 'kickoff', returnTeam);
+    }
+  }
+
+  function finishKickoffSpecial() {
+    const returnTeam=state.returnTeam;
+    const kickTeam=returnTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    const target=state.losField;
+    const key=target==='bull'?'bull':String(target);
+    const markers=Number(state.offenseHits[key]||0);
+
+    if (markers>=5) {
+      // Big Play für kickendes Team – Fumble!
+      state.possession=kickTeam;
+      state.activeTeam=kickTeam;
+      addHistory(`${teamName(kickTeam)} erzwingt einen Fumble beim Kickoff-Return und übernimmt den Ball auf ${fieldName(target)}.`, 'turnover', kickTeam);
+    } else {
+      state.possession=returnTeam;
+      state.activeTeam=returnTeam;
+    }
+    resetRound();
+    state.phase='regular';
+    state.mode='run';
+    state.kickoffStage='done';
   }
 
   function finishFieldGoal() {
