@@ -35,12 +35,20 @@
       kickoffStage:null, kickoffMarkers:0, kickoffTarget:null, returnTeam:null,
       down:1, yardsToGo:10, phase:'coin', mode:'run', roundDarts:0,
       offenseHits:{}, offenseMarkerCount:0, offenseTarget:null, originalOffenseType:'run', offenseTeam:null,
-      defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
+      defenseHits:{}, defenseMarkerCount:0, bigPlayTarget:null, bigPlayMarkers:0,
+      bigPlayAttacker:null, bigPlayAttackerHits:{}, bigPlayThrower:null,
+      bigPlayOriginalOffense:null, bigPlayOriginalDefense:null, bigPlayOriginalAttackingGoal:null,
+      bigPlayOriginalDown:1, bigPlayAllowPass:false,
       returnHits:{}, returnMarkers:0,
       kickoffHits:{}, kickoffTeam:null,
-      kickoffBigPlayTarget:null, kickoffBigPlayMarkers:0,
+      fieldGoalKicker:null, fieldGoalNeeded:0, fieldGoalMarkers:0, fieldGoalOriginalAttackingGoal:null,
       continuationAllowed:false, continuationRunOnly:false,
-      originalDownPreserved:true, history:[], eventNo:0
+      originalDownPreserved:true,
+      extraPointScoringTeam:null, extraPointOriginalAttackingGoal:null, extraPointPoints:0,
+      extraPointIsTwoPoint:false,
+      extraPointOffenseResult:null, extraPointBigPlay:false, extraPointContinuation:false,
+      extraPointWinner:null,
+      history:[], eventNo:0
     };
   }
 
@@ -65,12 +73,33 @@
       yardsToGo:Math.max(0,Number(raw.yardsToGo)||10),
       roundDarts:Math.max(0,Math.min(3,Number(raw.roundDarts)||0)),
       offenseHits:raw.offenseHits&&typeof raw.offenseHits==='object'?raw.offenseHits:{},
+      defenseHits:raw.defenseHits&&typeof raw.defenseHits==='object'?raw.defenseHits:{},
       returnHits:raw.returnHits&&typeof raw.returnHits==='object'?raw.returnHits:{},
       returnMarkers:Math.max(0,Number(raw.returnMarkers)||0),
       kickoffHits:raw.kickoffHits&&typeof raw.kickoffHits==='object'?raw.kickoffHits:{},
       kickoffTeam:raw.kickoffTeam===TEAM.ORANGE||raw.kickoffTeam===TEAM.BLUE?raw.kickoffTeam:null,
-      kickoffBigPlayTarget:raw.kickoffBigPlayTarget===null||raw.kickoffBigPlayTarget==='bull'||Number.isInteger(Number(raw.kickoffBigPlayTarget))?raw.kickoffBigPlayTarget:null,
-      kickoffBigPlayMarkers:Math.max(0,Number(raw.kickoffBigPlayMarkers)||0),
+      fieldGoalKicker:raw.fieldGoalKicker===TEAM.ORANGE||raw.fieldGoalKicker===TEAM.BLUE?raw.fieldGoalKicker:null,
+      fieldGoalNeeded:Math.max(0,Number(raw.fieldGoalNeeded)||0),
+      fieldGoalMarkers:Math.max(0,Number(raw.fieldGoalMarkers)||0),
+      fieldGoalOriginalAttackingGoal:raw.fieldGoalOriginalAttackingGoal===11||raw.fieldGoalOriginalAttackingGoal===6?raw.fieldGoalOriginalAttackingGoal:null,
+      bigPlayTarget:raw.bigPlayTarget==='bull'?'bull':(raw.bigPlayTarget!==null&&raw.bigPlayTarget!==undefined&&Number.isInteger(Number(raw.bigPlayTarget))?Number(raw.bigPlayTarget):null),
+      bigPlayMarkers:Math.max(0,Number(raw.bigPlayMarkers)||0),
+      bigPlayAttacker:raw.bigPlayAttacker===TEAM.ORANGE||raw.bigPlayAttacker===TEAM.BLUE?raw.bigPlayAttacker:null,
+      bigPlayAttackerHits:raw.bigPlayAttackerHits&&typeof raw.bigPlayAttackerHits==='object'?raw.bigPlayAttackerHits:{},
+      bigPlayThrower:raw.bigPlayThrower===TEAM.ORANGE||raw.bigPlayThrower===TEAM.BLUE?raw.bigPlayThrower:null,
+      bigPlayOriginalOffense:raw.bigPlayOriginalOffense===TEAM.ORANGE||raw.bigPlayOriginalOffense===TEAM.BLUE?raw.bigPlayOriginalOffense:null,
+      bigPlayOriginalDefense:raw.bigPlayOriginalDefense===TEAM.ORANGE||raw.bigPlayOriginalDefense===TEAM.BLUE?raw.bigPlayOriginalDefense:null,
+      bigPlayOriginalAttackingGoal:raw.bigPlayOriginalAttackingGoal===11||raw.bigPlayOriginalAttackingGoal===6?raw.bigPlayOriginalAttackingGoal:null,
+      bigPlayOriginalDown:Math.max(1,Math.min(4,Number(raw.bigPlayOriginalDown)||1)),
+      bigPlayAllowPass:Boolean(raw.bigPlayAllowPass),
+      extraPointScoringTeam:raw.extraPointScoringTeam===TEAM.ORANGE||raw.extraPointScoringTeam===TEAM.BLUE?raw.extraPointScoringTeam:null,
+      extraPointOriginalAttackingGoal:raw.extraPointOriginalAttackingGoal===11||raw.extraPointOriginalAttackingGoal===6?raw.extraPointOriginalAttackingGoal:null,
+      extraPointPoints:Math.max(0,Number(raw.extraPointPoints)||0),
+      extraPointIsTwoPoint:Boolean(raw.extraPointIsTwoPoint),
+      extraPointOffenseResult:raw.extraPointOffenseResult&&typeof raw.extraPointOffenseResult==='object'?raw.extraPointOffenseResult:null,
+      extraPointBigPlay:Boolean(raw.extraPointBigPlay),
+      extraPointContinuation:Boolean(raw.extraPointContinuation),
+      extraPointWinner:raw.extraPointWinner===TEAM.ORANGE||raw.extraPointWinner===TEAM.BLUE?raw.extraPointWinner:null,
       history:Array.isArray(raw.history)?raw.history.slice(-200):[],
       eventNo:Math.max(0,Number(raw.eventNo)||0)
     };
@@ -114,6 +143,36 @@
     state.quarterStartedAt=null;
   }
 
+  function clockShouldRun() {
+    if (state.status!=='playing'||state.timeout) return false;
+    switch (state.phase) {
+      case 'regular':
+      case 'continuation':
+      case 'kickoffReturn':
+      case 'fieldgoal':
+      case 'pat':
+      case '2pc':
+      case 'extraContinuation':
+        return state.roundDarts>=1;
+      case 'defense':
+      case 'patDefense':
+      case '2pcDefense':
+        return false;
+      case 'kickoff':
+      case 'kickoffSpecial':
+        return false;
+      case 'bigplay':
+        return false;
+      default:
+        return false;
+    }
+  }
+
+  function syncClock() {
+    if (clockShouldRun()) startClock();
+    else stopClock();
+  }
+
   function parseHit(raw) {
     const original=String(raw||'').trim().toUpperCase().replace(/\s+/g,'');
     if (!original||['MISS','M','NONE','0'].includes(original)) return {kind:'miss',marker:0,label:'Miss'};
@@ -134,6 +193,22 @@
     return index>=0?index:-1;
   }
 
+  function getStepAnyLane(field,goal) {
+    if (field==='bull') return 11;
+    const upper=ROUTES[goal]?.upper?.indexOf(field)??-1;
+    const lower=ROUTES[goal]?.lower?.indexOf(field)??-1;
+    return Math.max(upper,lower);
+  }
+
+  function laneForField(field,goal=state.attackingGoal) {
+    if (field==='bull') return state.lane;
+    const upper=ROUTES[goal]?.upper?.indexOf(field)??-1;
+    const lower=ROUTES[goal]?.lower?.indexOf(field)??-1;
+    if (upper>=0&&lower<0) return 'upper';
+    if (lower>=0&&upper<0) return 'lower';
+    return state.lane;
+  }
+
   function routeFields(lane=state.lane) {
     const route=ROUTES[state.attackingGoal][lane];
     const index=route.indexOf(state.losField);
@@ -150,10 +225,14 @@
     state.offenseMarkerCount=0;
     state.offenseTarget=null;
     state.offenseTeam=null;
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
     state.returnHits={};
     state.returnMarkers=0;
-    state.kickoffBigPlayTarget=null;
-    state.kickoffBigPlayMarkers=0;
+    state.fieldGoalKicker=null;
+    state.fieldGoalNeeded=0;
+    state.fieldGoalMarkers=0;
+    state.fieldGoalOriginalAttackingGoal=null;
     state.defenseMarkerCount=0;
   }
 
@@ -221,17 +300,124 @@
 
   function setPassLane(field) {
     if (field==='bull') return;
-    if (ROUTES[state.attackingGoal].upper.includes(field)) {
-      const up=ROUTES[state.attackingGoal].upper.indexOf(field);
-      const down=ROUTES[state.attackingGoal].lower.indexOf(field);
-      if (down>=0&&down===up) state.lane='upper';
-      else state.lane='upper';
-    }
+    state.lane=laneForField(field,state.attackingGoal);
   }
 
   function processOffenseHit(hit) {
     if (hit.kind==='miss') return;
     addMarker(hit);
+  }
+
+  function opponentTeam(team) {
+    return team===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+  }
+
+  function startKickoff(kickoffTeam, returnTeam, receiverAttackingGoal) {
+    state.possession=returnTeam;
+    state.activeTeam=kickoffTeam;
+    state.attackingGoal=receiverAttackingGoal;
+    state.lane='upper';
+    state.losField=null;
+    state.losStep=0;
+    state.down=1;
+    state.yardsToGo=10;
+    state.kickoffStage='kick';
+    state.kickoffMarkers=0;
+    state.kickoffTarget=null;
+    state.kickoffLastField=null;
+    state.kickoffTeam=kickoffTeam;
+    state.returnTeam=returnTeam;
+    state.offenseHits={};
+    state.offenseMarkerCount=0;
+    state.offenseTarget=null;
+    state.offenseTeam=kickoffTeam;
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.bigPlayTarget=null;
+    state.bigPlayMarkers=0;
+    state.bigPlayAttacker=null;
+    state.bigPlayAttackerHits={};
+    state.bigPlayThrower=null;
+    state.bigPlayOriginalOffense=null;
+    state.bigPlayOriginalDefense=null;
+    state.bigPlayOriginalAttackingGoal=null;
+    state.bigPlayOriginalDown=1;
+    state.bigPlayAllowPass=false;
+    state.roundDarts=0;
+    state.phase='kickoff';
+    state.mode='kickoff';
+    setBallField(null,'none');
+    syncClock();
+  }
+
+  function startBigPlay(target, benchmarkMarkers, benchmarkTeam, responderTeam, options={}) {
+    state.bigPlayTarget=target==='bull'?'bull':Number(target);
+    state.bigPlayMarkers=benchmarkMarkers;
+    state.bigPlayAttacker=benchmarkTeam;
+    state.bigPlayAttackerHits=options.attackerHits?{...options.attackerHits}:{};
+    state.bigPlayThrower=responderTeam;
+    state.bigPlayOriginalOffense=options.originalOffense||benchmarkTeam;
+    state.bigPlayOriginalDefense=options.originalDefense||responderTeam;
+    state.bigPlayOriginalAttackingGoal=options.originalAttackingGoal||state.attackingGoal;
+    state.bigPlayOriginalDown=options.originalDown??state.down;
+    state.bigPlayAllowPass=!!options.allowPass;
+    state.phase='bigplay';
+    state.activeTeam=responderTeam;
+    state.possession=benchmarkTeam;
+    state.roundDarts=0;
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.offenseTeam=benchmarkTeam;
+    addHistory(`Big-Play-Duell auf ${fieldName(target)} beginnt: ${teamName(benchmarkTeam)} hat ${benchmarkMarkers} Marker, ${teamName(responderTeam)} muss überbieten.`, 'bigplay', responderTeam);
+  }
+
+  function finishBigPlayResolution(winner) {
+    if (state.extraPointBigPlay) {
+      finishExtraPointBigPlayResolution(winner);
+      return;
+    }
+    const target=state.bigPlayTarget;
+    const originalOffense=state.bigPlayOriginalOffense;
+    const originalAttackingGoal=state.bigPlayOriginalAttackingGoal;
+    const allowPass=state.bigPlayAllowPass;
+
+    if (target==='bull') {
+      const scoringEndZone=originalAttackingGoal;
+      const receiver=opponentTeam(winner);
+      const receiverAttackingGoal=scoringEndZone===11?6:11;
+      state.scores[winner]+=6;
+      addHistory(`${teamName(winner)} erzielt einen Touchdown im Big-Play-Duell auf dem Bullseye: 6 Punkte.`, 'score', winner);
+      startKickoff(winner, receiver, receiverAttackingGoal);
+      return;
+    }
+
+    const winningIsOriginalOffense=winner===originalOffense;
+    const newAttackingGoal=winningIsOriginalOffense?originalAttackingGoal:(originalAttackingGoal===11?6:11);
+    state.attackingGoal=newAttackingGoal;
+    state.losField=target;
+    state.lane=laneForField(target,newAttackingGoal);
+    state.losStep=getStep(target);
+    state.possession=winner;
+    state.activeTeam=winner;
+    state.down=winningIsOriginalOffense?state.bigPlayOriginalDown:1;
+    state.yardsToGo=10;
+    state.phase='continuation';
+    state.mode='run';
+    state.continuationAllowed=true;
+    state.continuationRunOnly=!(winningIsOriginalOffense&&allowPass);
+    resetRound();
+    state.bigPlayTarget=null;
+    state.bigPlayMarkers=0;
+    state.bigPlayAttacker=null;
+    state.bigPlayAttackerHits={};
+    state.bigPlayThrower=null;
+    state.bigPlayOriginalOffense=null;
+    state.bigPlayOriginalDefense=null;
+    state.bigPlayOriginalAttackingGoal=null;
+    state.bigPlayOriginalDown=1;
+    state.bigPlayAllowPass=false;
+    setBallField(target,target==='bull'?'bull':`S${target}`);
+    addHistory(`${teamName(winner)} gewinnt das Big Play auf ${fieldName(target)} und erhält den Ball für eine Fortsetzung.`, 'bigplay', winner);
   }
 
   function finishOffenseRound() {
@@ -261,6 +447,17 @@
       if (result.target!=='bull') setPassLane(result.target);
       addHistory(`${playType==='pass'?'Pass':'Lauf'} automatisch erkannt: erreicht ${fieldName(result.target)} mit ${result.markers} Markern.`, 'play', state.activeTeam);
     }
+    if (result.valid && result.markers>=5) {
+      startBigPlay(result.target, result.markers, state.activeTeam, opponentTeam(state.activeTeam), {
+        attackerHits:{...state.offenseHits},
+        originalOffense:state.activeTeam,
+        originalDefense:opponentTeam(state.activeTeam),
+        originalAttackingGoal:state.attackingGoal,
+        originalDown:state.down,
+        allowPass:false
+      });
+      return;
+    }
     state.phase='defense';
     state.roundDarts=0;
   }
@@ -268,6 +465,8 @@
   function processDefenseHit(hit) {
     if (hit.kind==='miss') return;
     if (hit.field===state.ballField|| (hit.kind==='bull'&&state.ballField==='bull')) {
+      const key=hit.kind==='bull'?'bull':String(hit.field);
+      state.defenseHits[key]=(state.defenseHits[key]||0)+hit.marker;
       state.defenseMarkerCount+=hit.marker;
     }
   }
@@ -275,9 +474,10 @@
   function finishDefenseRound() {
     const target=state.ballField;
     const offenseMarkers=state.offenseMarkerCount;
+    const defenseTeam=opponentTeam(state.activeTeam);
+    const originalValid=state.offenseTarget!=null&&state.offenseMarkerCount>0;
 
     if (state.defenseMarkerCount===0) {
-      const originalValid=state.offenseTarget!=null&&state.offenseMarkerCount>0;
       state.continuationAllowed=true;
       state.continuationRunOnly=originalValid||state.originalOffenseType==='run';
       state.phase='continuation';
@@ -288,12 +488,15 @@
       return;
     }
 
-    if (offenseMarkers>=5&&state.defenseMarkerCount>=offenseMarkers) {
-      state.phase='bigplay';
-      state.bigPlayTarget=target;
-      state.bigPlayMarkers=offenseMarkers;
-      state.roundDarts=0;
-      addHistory(`Big-Play-Duell auf ${fieldName(target)} beginnt.`, 'bigplay', state.activeTeam);
+    if (offenseMarkers<5&&state.defenseMarkerCount>=5) {
+      startBigPlay(target, state.defenseMarkerCount, defenseTeam, state.activeTeam, {
+        attackerHits:{...state.defenseHits},
+        originalOffense:state.activeTeam,
+        originalDefense:defenseTeam,
+        originalAttackingGoal:state.attackingGoal,
+        originalDown:state.down,
+        allowPass:!originalValid
+      });
       return;
     }
 
@@ -308,28 +511,29 @@
   function processBigPlayHit(hit) {
     if (hit.kind==='miss') return;
     if (hit.field===state.bigPlayTarget||(hit.kind==='bull'&&state.bigPlayTarget==='bull')) {
+      const key=hit.kind==='bull'?'bull':String(hit.field);
+      state.defenseHits[key]=(state.defenseHits[key]||0)+hit.marker;
       state.defenseMarkerCount+=hit.marker;
     }
   }
 
   function finishBigPlayRound() {
-    const team=state.activeTeam;
-    const defense=team===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-    if (state.defenseMarkerCount<state.bigPlayMarkers) {
-      addHistory(`${teamName(team)} gewinnt das Big Play auf ${fieldName(state.bigPlayTarget)}.`, 'bigplay', team);
-      state.possession=team;
-      state.phase='continuation';
-      state.continuationRunOnly=true;
-      resetRound();
-      state.phase='continuation';
-      setBallField(state.bigPlayTarget,state.bigPlayTarget==='bull'?'bull':`S${state.bigPlayTarget}`);
+    const thrower=state.bigPlayThrower||state.activeTeam;
+    const other=opponentTeam(thrower);
+    const markers=state.defenseMarkerCount;
+    if (markers<state.bigPlayMarkers) {
+      finishBigPlayResolution(other);
     } else {
-      addHistory(`${teamName(defense)} gewinnt das Big Play und übernimmt den Ball.`, 'turnover', defense);
-      state.possession=defense;
-      state.activeTeam=defense;
-      resetDownForNewPossession(state.bigPlayTarget);
-      state.phase='regular';
-      state.mode='run';
+      state.bigPlayAttacker=thrower;
+      state.bigPlayAttackerHits={...state.defenseHits};
+      state.bigPlayMarkers=markers;
+      state.bigPlayThrower=other;
+      state.activeTeam=other;
+      state.possession=thrower;
+      state.defenseHits={};
+      state.defenseMarkerCount=0;
+      state.roundDarts=0;
+      addHistory(`${teamName(thrower)} setzt im Big-Play-Duell auf ${fieldName(state.bigPlayTarget)} neue Marke mit ${markers} Markern. ${teamName(other)} muss überbieten.`, 'bigplay', thrower);
     }
   }
 
@@ -341,18 +545,33 @@
     setBallField(field,field==='bull'?'bull':`S${field}`);
   }
 
+  function fieldGoalNeeded() {
+    const fieldsToEndzone=11-state.losStep;
+    if (fieldsToEndzone<=2) return 1;
+    if (fieldsToEndzone<=4) return 2;
+    if (fieldsToEndzone<=6) return 3;
+    return 99;
+  }
+
   function consumeDown(message) {
     stopClock();
     addHistory(message,'down',state.activeTeam);
     if (state.down>=4) {
-      const wantsFieldGoal=window.confirm('Field Goal versuchen?\n\n„Abbrechen“ öffnet die Frage für einen Punt.');
-      if (wantsFieldGoal) {
-        resetRound();
-        state.phase='fieldgoal';
-        state.mode='fieldgoal';
-        state.offenseMarkerCount=0;
-        addHistory(`${teamName(state.activeTeam)} entscheidet sich für ein Field Goal.`, 'mode', state.activeTeam);
-        return;
+      const needed=fieldGoalNeeded();
+      if (needed<99) {
+        const wantsFieldGoal=window.confirm('Field Goal versuchen?\n\n„Abbrechen“ öffnet die Frage für einen Punt.');
+        if (wantsFieldGoal) {
+          resetRound();
+          state.phase='fieldgoal';
+          state.mode='fieldgoal';
+          state.offenseMarkerCount=0;
+          state.fieldGoalKicker=state.activeTeam;
+          state.fieldGoalNeeded=needed;
+          state.fieldGoalMarkers=0;
+          state.fieldGoalOriginalAttackingGoal=state.attackingGoal;
+          addHistory(`${teamName(state.activeTeam)} entscheidet sich für ein Field Goal (${needed} Marker auf der 20 nötig).`, 'mode', state.activeTeam);
+          return;
+        }
       }
 
       const wantsPunt=window.confirm('Punt ausführen?\n\n„Abbrechen“ führt zum Turn-Over an der aktuellen Line of Scrimmage.');
@@ -391,9 +610,17 @@
         stopClock();
         state.possession=null;
         state.phase='extra';
+        state.extraPointScoringTeam=state.activeTeam;
+        state.extraPointOriginalAttackingGoal=state.attackingGoal;
+        state.extraPointBigPlay=false;
+        state.extraPointContinuation=false;
+        state.extraPointWinner=null;
+        state.extraPointOffenseResult=null;
         const wantsTwoPoint=window.confirm('Two-Point Conversion versuchen?\n\n„Abbrechen“ startet den PAT.');
         state.phase=wantsTwoPoint?'2pc':'pat';
-        state.mode=wantsTwoPoint?'pass':'fieldgoal';
+        state.mode='pass';
+        state.extraPointPoints=wantsTwoPoint?2:1;
+        state.extraPointIsTwoPoint=wantsTwoPoint;
         resetRound();
         state.losField=state.attackingGoal===11?11:6;
         state.losStep=10;
@@ -440,8 +667,8 @@
     if (!hit) return false;
     snapshot();
     const manual=eventMeta.source!=='scolia_ws';
-    startClock();
-    const done=()=>{render();return true;};
+    syncClock();
+    const done=()=>{ syncClock(); render(); return true; };
 
     if (state.phase==='coin'||state.phase==='kickoff') {
       if (hit.kind!=='miss') {
@@ -482,19 +709,6 @@
       return done();
     }
 
-    if (state.phase==='kickoffBigPlay') {
-      if (hit.kind!=='miss') {
-        const key=hit.kind==='bull'?'bull':String(hit.field);
-        const fieldNum=key==='bull'?'bull':Number(key);
-        if (fieldNum===state.kickoffBigPlayTarget || (hit.kind==='bull'&&state.kickoffBigPlayTarget==='bull')) {
-          state.offenseHits[key]=(state.offenseHits[key]||0)+hit.marker;
-        }
-      }
-      state.roundDarts++;
-      if (state.roundDarts>=3) finishKickoffBigPlayRound();
-      return done();
-    }
-
     if (state.phase==='regular'||state.phase==='continuation') {
       if (state.phase==='continuation') {
         if (hit.kind!=='miss') addMarker(hit);
@@ -525,9 +739,45 @@
     }
 
     if (state.phase==='fieldgoal') {
-      if (hit.field===20) state.offenseMarkerCount+=hit.kind==='bull'?0:hit.marker;
+      if (hit.field===20) {
+        state.offenseHits['20']=(state.offenseHits['20']||0)+hit.marker;
+        state.offenseMarkerCount+=hit.marker;
+      }
       state.roundDarts++;
       if (state.roundDarts>=3) finishFieldGoal();
+      return done();
+    }
+
+    if (state.phase==='fieldgoalDefense') {
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        if (key===String(state.losField) || (hit.kind==='bull'&&state.losField==='bull')) {
+          state.defenseHits[key]=(state.defenseHits[key]||0)+hit.marker;
+          state.defenseMarkerCount+=hit.marker;
+        }
+      }
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishFieldGoalDefense();
+      return done();
+    }
+
+    if (state.phase==='patDefense'||state.phase==='2pcDefense') {
+      if (hit.kind!=='miss') {
+        const key=hit.kind==='bull'?'bull':String(hit.field);
+        if (key===String(state.losField)) {
+          state.defenseHits[key]=(state.defenseHits[key]||0)+hit.marker;
+          state.defenseMarkerCount+=hit.marker;
+        }
+      }
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishExtraPointDefense();
+      return done();
+    }
+
+    if (state.phase==='extraContinuation') {
+      if (hit.kind!=='miss') addMarker(hit);
+      state.roundDarts++;
+      if (state.roundDarts>=3) finishExtraPointContinuation();
       return done();
     }
 
@@ -547,14 +797,17 @@
   function finishKickoffKick() {
     let target=null;
     let max=-1;
-
+    // Das Kickoff-Feld wird von der eigenen Goal-Line des kickenden Teams aus bewertet.
+    // state.attackingGoal ist das Ziel des receiving Teams; die Route beginnt hier an der
+    // eigenen Goal-Line des kickenden Teams und endet an der gegnerischen Goal-Line.
     for (const key of Object.keys(state.offenseHits)) {
       const markers=Number(state.offenseHits[key]||0);
       if (markers>max) { max=markers; target=key; }
       else if (markers===max && target!==null) {
         const field=key==='bull'?'bull':Number(key);
-        const step=field==='bull'?11:getStep(field);
-        const targetStep=target==='bull'?11:getStep(target);
+        const step=field==='bull'?11:getStepAnyLane(field,state.attackingGoal);
+        const targetField=target==='bull'?'bull':Number(target);
+        const targetStep=targetField==='bull'?11:getStepAnyLane(targetField,state.attackingGoal);
         if (step>targetStep || (step===targetStep && state.kickoffLastField===key)) {
           target=key;
         }
@@ -563,6 +816,7 @@
 
     state.kickoffTarget = target === 'bull' ? 'bull' : Number(target);
     state.kickoffMarkers = Math.max(0,max);
+    if (target!==null) state.lane=laneForField(target,state.attackingGoal);
 
     // Kickoff-Marker für die Return-Offense sichtbar halten
     state.kickoffHits = { ...state.offenseHits };
@@ -596,19 +850,14 @@
 
       // Direktes Big Play beim Kick (>=5 Marker auf dem Landefeld) → Duell startet sofort
       if (state.kickoffMarkers>=5 && target!=='bull') {
-        setBallField(target,`S${target}`);
-        state.losField=target;
-        state.losStep=getStep(target);
-        state.possession=state.returnTeam;
-        state.activeTeam=state.returnTeam;
-        state.down=1;
-        state.yardsToGo=10;
-        resetRound();
-        state.kickoffBigPlayTarget = target === 'bull' ? 'bull' : Number(target);
-        state.kickoffBigPlayMarkers = state.kickoffMarkers;
-        // Return-Team muss zuerst versuchen, die Marke zu überbieten
-        state.kickoffBigPlayTurn = 'return';
-        state.phase='kickoffBigPlay';
+        startBigPlay(target, state.kickoffMarkers, state.kickoffTeam, state.returnTeam, {
+          attackerHits:{...state.kickoffHits},
+          originalOffense:state.returnTeam,
+          originalDefense:state.kickoffTeam,
+          originalAttackingGoal:state.attackingGoal,
+          originalDown:1,
+          allowPass:false
+        });
         addHistory(`Kickoff landet auf ${fieldName(target)} mit ${state.kickoffMarkers} Markern – Big Play! ${teamName(state.returnTeam)} muss im Big-Play-Duell überbieten. (Kick: ${kickoffDetails || 'keine Treffer'}).`, 'kickoff', state.returnTeam);
       } else {
         setBallField(target,`S${target}`);
@@ -644,50 +893,6 @@
     }
   }
 
-  function finishKickoffBigPlayRound() {
-    const currentTeam=state.activeTeam;
-    const otherTeam=currentTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-    const target=state.kickoffBigPlayTarget;
-    const key=target==='bull'?'bull':String(target);
-    const markers=Number(state.offenseHits[key]||0);
-
-    if (markers < state.kickoffBigPlayMarkers) {
-      // Aktuelles Team hat die Marke nicht erreicht → anderes Team gewinnt das Duell
-      const winner=otherTeam;
-      const loser=currentTeam;
-      state.possession=winner;
-      state.activeTeam=winner;
-
-      if (winner===state.returnTeam) {
-        // Return-Team gewinnt → Ballbesitz auf Landefeld, kein Return-Yards
-        addHistory(`${teamName(winner)} gewinnt das Big-Play-Duell auf ${fieldName(target)} (${markers} vs ${state.kickoffBigPlayMarkers} Marker). Ballbesitz auf ${fieldName(target)} ohne Return-Yards.`, 'turnover', winner);
-      } else {
-        // Kickendes Team gewinnt → Ballbesitz auf Landefeld mit Fortsetzungslauf
-        addHistory(`${teamName(winner)} gewinnt das Big-Play-Duell auf ${fieldName(target)} (${markers} vs ${state.kickoffBigPlayMarkers} Marker). Ballbesitz auf ${fieldName(target)} mit Fortsetzungslauf.`, 'turnover', winner);
-      }
-
-      resetRound();
-      state.kickoffHits = {};
-      state.kickoffTeam = null;
-      state.kickoffBigPlayTarget = null;
-      state.kickoffBigPlayMarkers = 0;
-      state.kickoffBigPlayTurn = null;
-      state.phase='regular';
-      state.mode='run';
-      state.kickoffStage='done';
-    } else {
-      // Aktuelles Team hat die Marke erreicht oder übertroffen → Duell geht weiter
-      const currentMarkers = markers;
-      // Rollen tauschen: anderes Team ist als nächstes am Zug
-      state.kickoffBigPlayTurn = state.kickoffBigPlayTurn === 'return' ? 'kick' : 'return';
-      state.activeTeam = otherTeam;
-      resetRound();
-      state.kickoffBigPlayTarget = target;
-      state.kickoffBigPlayMarkers = currentMarkers;
-      addHistory(`${teamName(currentTeam)} setzt im Big-Play-Duell auf ${fieldName(target)} neue Marke mit ${currentMarkers} Markern. ${teamName(otherTeam)} muss überbieten.`, 'bigplay', currentTeam);
-    }
-  }
-
   function finishKickoffReturn() {
     const returnTeam=state.returnTeam;
     const kickTeam=returnTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
@@ -715,13 +920,14 @@
     // Prüfe auf Big Play beim Return (>=5 Marker auf dem Landefeld)
     const returnMarkersOnTarget = Number(state.returnHits[target==='bull'?'bull':String(target)]||0);
     if (returnMarkersOnTarget>=5 && target!=='bull') {
-      // Big Play Duell beginnt: kickendes Team muss zuerst überbieten
-      state.kickoffBigPlayTarget = target;
-      state.kickoffBigPlayMarkers = returnMarkersOnTarget;
-      state.kickoffBigPlayTurn = 'kick';
-      state.activeTeam=kickTeam;
-      resetRound();
-      state.phase='kickoffBigPlay';
+      startBigPlay(target, returnMarkersOnTarget, state.returnTeam, kickTeam, {
+        attackerHits:{...state.returnHits},
+        originalOffense: state.returnTeam,
+        originalDefense: kickTeam,
+        originalAttackingGoal: state.attackingGoal,
+        originalDown: 1,
+        allowPass: false
+      });
       addHistory(`Return-Team erzielt ${returnMarkersOnTarget} Marker auf ${fieldName(target)} – Big Play! ${teamName(kickTeam)} muss im Big-Play-Duell überbieten. (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}).`, 'bigplay', returnTeam);
       return;
     }
@@ -756,6 +962,8 @@
 
     // Kein Return-Yards: Ballbesitz auf dem Landefeld ohne Raumgewinn → Special Teams
     state.kickoffStage='special';
+    state.phase='kickoffSpecial';
+    state.roundDarts=0;
     if (returnSucceeded) {
       addHistory(`${teamName(returnTeam)} fängt den Kickoff auf ${fieldName(target)} (Kick: ${kickoffDetails || 'keine Treffer'}, Return: ${returnDetails || 'keine Treffer'}). Kein Raumgewinn.`, 'kickoff', returnTeam);
     } else {
@@ -776,70 +984,270 @@
       .join(', ');
 
     // Prüfe auf Big Play bei Special Teams (>=5 Marker auf dem Landefeld)
-    if (markers>=5 && target!=='bull') {
-      state.kickoffBigPlayTarget = target;
-      state.kickoffBigPlayMarkers = markers;
-      state.kickoffBigPlayTurn = 'return';
-      state.activeTeam=returnTeam;
-      resetRound();
-      state.phase='kickoffBigPlay';
+    if (markers>=5) {
+      startBigPlay(target, markers, kickTeam, returnTeam, {
+        attackerHits:{...state.offenseHits},
+        originalOffense:returnTeam,
+        originalDefense:kickTeam,
+        originalAttackingGoal:state.attackingGoal,
+        originalDown:1,
+        allowPass:false
+      });
       addHistory(`Special Teams erzielt ${markers} Marker auf ${fieldName(target)} – Big Play! ${teamName(returnTeam)} muss im Big-Play-Duell überbieten. (Special: ${specialDetails}).`, 'bigplay', kickTeam);
       return;
     }
 
-    if (markers>=5) {
-      // Big Play für kickendes Team – Fumble!
-      state.possession=kickTeam;
-      state.activeTeam=kickTeam;
-      addHistory(`${teamName(kickTeam)} erzwingt einen Fumble beim Kickoff-Return ${specialDetails ? `(${specialDetails})` : ''} und übernimmt den Ball auf ${fieldName(target)}.`, 'turnover', kickTeam);
-    } else {
-      state.possession=returnTeam;
-      state.activeTeam=returnTeam;
-    }
+    state.possession=returnTeam;
+    state.activeTeam=returnTeam;
+    state.losField=target;
+    state.lane=laneForField(target,state.attackingGoal);
+    state.losStep=getStep(target);
     resetRound();
     state.kickoffHits = {};
     state.kickoffTeam = null;
-    state.kickoffBigPlayTarget = null;
-    state.kickoffBigPlayMarkers = 0;
-    state.kickoffBigPlayTurn = null;
+    state.bigPlayTarget = null;
+    state.bigPlayMarkers = 0;
+    state.bigPlayAttacker = null;
+    state.bigPlayAttackerHits = {};
+    state.bigPlayThrower = null;
+    state.bigPlayOriginalOffense = null;
+    state.bigPlayOriginalDefense = null;
+    state.bigPlayOriginalAttackingGoal = null;
+    state.bigPlayOriginalDown = 1;
+    state.bigPlayAllowPass = false;
     state.phase='regular';
     state.mode='run';
     state.kickoffStage='done';
   }
 
   function finishFieldGoal() {
-    const distance=10-state.losStep;
-    const needed=distance<=2?1:distance<=4?2:distance<=6?3:99;
-    const successful=needed<99&&state.offenseMarkerCount>=needed;
-    if (successful) {
-      state.scores[state.activeTeam]+=3;
-      addHistory(`Field Goal erfolgreich: 3 Punkte für ${teamName(state.activeTeam)}.`, 'score', state.activeTeam);
-      const kicker=state.activeTeam;
-      state.possession=kicker===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-      state.activeTeam=state.possession;
-    } else {
-      const defense=state.activeTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    const kicker=state.fieldGoalKicker||state.activeTeam;
+    const target=state.losField;
+    const markers=Number(state.offenseHits['20']||0);
+    const needed=state.fieldGoalNeeded||fieldGoalNeeded();
+    state.fieldGoalKicker=kicker;
+    state.fieldGoalNeeded=needed;
+    state.fieldGoalMarkers=markers;
+
+    if (markers<needed) {
+      const defense=opponentTeam(kicker);
+      state.attackingGoal=state.attackingGoal===11?6:11;
+      state.losField=target;
+      state.lane=laneForField(target,state.attackingGoal);
+      state.losStep=getStep(target);
       state.possession=defense;
       state.activeTeam=defense;
-      addHistory('Field Goal verfehlt. Turn-Over an der bisherigen Line of Scrimmage.', 'turnover', defense);
+      state.down=1;
+      state.yardsToGo=10;
+      resetRound();
+      state.phase='regular';
+      state.mode='run';
+      addHistory(`Field Goal verfehlt die nötige Marke von ${needed}. Turn-Over an der Line of Scrimmage.`, 'turnover', defense);
+      return;
     }
-    resetDownForNewPossession(state.losField);
-    resetRound();
-    state.phase='regular';
+
+    // Der Kick reicht mindestens so weit wie nötig; die Defense antwortet auf der Line of Scrimmage.
+    state.phase='fieldgoalDefense';
+    state.roundDarts=0;
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.activeTeam=opponentTeam(kicker);
+    addHistory(`${teamName(kicker)} erzielt ${markers} Marker auf der 20 (${needed} nötig). Die Defense warft auf die Line of Scrimmage.`, 'fieldgoal', kicker);
+  }
+
+  function finishFieldGoalDefense() {
+    const kicker=state.fieldGoalKicker;
+    const defense=opponentTeam(kicker);
+    const target=state.losField;
+    const dm=state.defenseMarkerCount;
+    const fgMarkers=state.fieldGoalMarkers;
+    const originalAttackingGoal=state.fieldGoalOriginalAttackingGoal||state.attackingGoal;
+
+    if ((fgMarkers>=5&&dm>=fgMarkers) || (fgMarkers<5&&dm>=5)) {
+      const benchmark=Math.max(fgMarkers,dm);
+      startBigPlay(target, benchmark, defense, kicker, {
+        attackerHits:{...state.defenseHits},
+        originalOffense:kicker,
+        originalDefense:defense,
+        originalAttackingGoal:originalAttackingGoal,
+        originalDown:1,
+        allowPass:false
+      });
+      addHistory(`Field Goal wird durch Big Play blockiert: ${teamName(defense)} hat ${dm} Marker auf der Line of Scrimmage. ${teamName(kicker)} muss überbieten.`, 'bigplay', defense);
+      return;
+    }
+
+    state.scores[kicker]+=3;
+    addHistory(`Field Goal erfolgreich: 3 Punkte für ${teamName(kicker)}.`, 'score', kicker);
+    const receivingTeam=defense;
+    const receiverAttackingGoal=originalAttackingGoal===11?6:11;
+    startKickoff(kicker, receivingTeam, receiverAttackingGoal);
+  }
+
+  function evaluateExtraPointAttempt() {
+    const losMarkers=markerCountOn(state.offenseHits,state.losField);
+    const bullMarkers=markerCountOn(state.offenseHits,'bull');
+    if (bullMarkers>0) {
+      const losOwn=markerCountOn(state.offenseHits,state.losField);
+      const third=state.offenseMarkerCount-losOwn-bullMarkers;
+      return {valid:true,target:'bull',markers:bullMarkers+Math.max(0,losOwn-1)+Math.max(0,third),step:11};
+    }
+    if (losMarkers>=5) return {valid:true,target:state.losField,markers:losMarkers,step:state.losStep};
+    return evaluatePass();
   }
 
   function finishExtraPoint() {
-    const result=state.mode==='pass'?evaluatePass():evaluateRun();
-    if (result.valid&&result.target==='bull') {
-      if (state.phase==='2pc') state.scores[state.activeTeam]+=2;
-      else state.scores[state.activeTeam]+=1;
+    const scoringTeam=state.extraPointScoringTeam||state.activeTeam;
+    const originalGoal=state.extraPointOriginalAttackingGoal||state.attackingGoal;
+    const points=state.extraPointPoints||(state.phase==='2pc'?2:1);
+    state.extraPointIsTwoPoint=state.phase==='2pc';
+    const result=evaluateExtraPointAttempt();
+    state.extraPointOffenseResult=result;
+
+    if (result.valid && result.target==='bull') {
+      state.scores[scoringTeam]+=points;
+      addHistory(`${teamName(scoringTeam)} erzielt ${points} Punkt${points===1?'':'e'} durch ${state.extraPointIsTwoPoint?'Two-Point Conversion':'PAT'}.`, 'score', scoringTeam);
+      startKickoff(scoringTeam, opponentTeam(scoringTeam), originalGoal===11?6:11);
+      return;
     }
-    const touchdownTeam=state.activeTeam;
-    state.possession=touchdownTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
-    state.activeTeam=state.possession;
-    resetDownForNewPossession(state.attackingGoal===11?6:11);
-    resetRound();
-    state.phase='kickoff';
+
+    if (result.valid && result.markers>=5) {
+      startBigPlay(result.target, result.markers, scoringTeam, opponentTeam(scoringTeam), {
+        attackerHits:{...state.offenseHits},
+        originalOffense:scoringTeam,
+        originalDefense:opponentTeam(scoringTeam),
+        originalAttackingGoal:originalGoal,
+        originalDown:1,
+        allowPass:state.phase==='2pc'
+      });
+      state.extraPointBigPlay=true;
+      state.extraPointScoringTeam=scoringTeam;
+      state.extraPointOriginalAttackingGoal=originalGoal;
+      state.extraPointPoints=points;
+      return;
+    }
+
+    resetDefenseOnly();
+    state.phase=state.phase==='2pc'?'2pcDefense':'patDefense';
+    state.mode=state.phase;
+    state.activeTeam=opponentTeam(scoringTeam);
+    state.possession=opponentTeam(scoringTeam);
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.roundDarts=0;
+    addHistory(`${teamName(opponentTeam(scoringTeam))} warft auf die Line of Scrimmage, um den ${state.phase==='2pcDefense'?'2PC':'PAT'} zu blockieren.`, 'event', opponentTeam(scoringTeam));
+  }
+
+  function resetDefenseOnly() {
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.roundDarts=0;
+  }
+
+  function finishExtraPointDefense() {
+    const scoringTeam=state.extraPointScoringTeam||state.activeTeam;
+    const defense=opponentTeam(scoringTeam);
+    const originalGoal=state.extraPointOriginalAttackingGoal||state.attackingGoal;
+    state.extraPointIsTwoPoint=state.phase==='2pcDefense';
+    if (state.defenseMarkerCount>=5) {
+      startBigPlay(state.losField, state.defenseMarkerCount, defense, scoringTeam, {
+        attackerHits:{...state.defenseHits},
+        originalOffense:scoringTeam,
+        originalDefense:defense,
+        originalAttackingGoal:originalGoal,
+        originalDown:1,
+        allowPass:state.phase==='2pcDefense'
+      });
+      state.extraPointBigPlay=true;
+      state.extraPointScoringTeam=scoringTeam;
+      state.extraPointOriginalAttackingGoal=originalGoal;
+      state.extraPointPoints=state.phase==='2pcDefense'?2:1;
+      addHistory(`${teamName(defense)} löst ein Big Play auf der Line of Scrimmage aus und blockiert den ${state.extraPointIsTwoPoint?'2PC':'PAT'}.`, 'bigplay', defense);
+      return;
+    }
+    startKickoff(scoringTeam, defense, originalGoal===11?6:11);
+  }
+
+  function finishExtraPointBigPlayResolution(winner) {
+    const target=state.bigPlayTarget;
+    const scoringTeam=state.extraPointScoringTeam||state.bigPlayOriginalOffense;
+    const originalGoal=state.extraPointOriginalAttackingGoal||state.bigPlayOriginalAttackingGoal;
+    if (target==='bull') {
+      state.extraPointBigPlay=false;
+      state.scores[winner]+=2;
+      addHistory(`${teamName(winner)} erzielt 2 Punkte im Big-Play-Duell des ${state.extraPointIsTwoPoint?'Two-Point Conversion':'PAT'}.`, 'score', winner);
+      startKickoff(scoringTeam, opponentTeam(scoringTeam), originalGoal===11?6:11);
+      return;
+    }
+
+    const newGoal=winner===state.bigPlayOriginalOffense?originalGoal:(originalGoal===11?6:11);
+    state.extraPointBigPlay=false;
+    state.phase='extraContinuation';
+    state.mode=(winner===state.bigPlayOriginalOffense && state.bigPlayAllowPass)?'pass':'run';
+    state.activeTeam=winner;
+    state.possession=winner;
+    state.attackingGoal=newGoal;
+    state.losField=target;
+    state.lane=laneForField(target,newGoal);
+    state.losStep=getStep(target);
+    state.down=1;
+    state.yardsToGo=10;
+    state.offenseHits={};
+    state.offenseMarkerCount=0;
+    state.offenseTarget=null;
+    state.offenseTeam=winner;
+    state.defenseHits={};
+    state.defenseMarkerCount=0;
+    state.roundDarts=0;
+    state.extraPointContinuation=true;
+    state.extraPointWinner=winner;
+    state.extraPointScoringTeam=scoringTeam;
+    state.extraPointOriginalAttackingGoal=originalGoal;
+    state.bigPlayTarget=null;
+    state.bigPlayMarkers=0;
+    state.bigPlayAttacker=null;
+    state.bigPlayAttackerHits={};
+    state.bigPlayThrower=null;
+    state.bigPlayOriginalOffense=null;
+    state.bigPlayOriginalDefense=null;
+    state.bigPlayOriginalAttackingGoal=null;
+    state.bigPlayOriginalDown=1;
+    state.bigPlayAllowPass=false;
+    addHistory(`${teamName(winner)} gewinnt das Big Play und versucht 2 Punkte in der Fortsetzung.`, 'bigplay', winner);
+  }
+
+  function finishExtraPointContinuation() {
+    const winner=state.extraPointWinner||state.activeTeam;
+    const result=evaluatePass();
+    if (result.valid && result.target==='bull') {
+      state.scores[winner]+=2;
+      addHistory(`${teamName(winner)} erzielt 2 Punkte in der Fortsetzung.`, 'score', winner);
+      const scoringTeam=state.extraPointScoringTeam||state.bigPlayOriginalOffense;
+      const originalGoal=state.extraPointOriginalAttackingGoal||state.attackingGoal;
+      state.extraPointContinuation=false;
+      state.extraPointWinner=null;
+      startKickoff(scoringTeam, opponentTeam(scoringTeam), originalGoal===11?6:11);
+      return;
+    }
+    if (result.valid && result.markers>=5) {
+      startBigPlay(result.target, result.markers, winner, opponentTeam(winner), {
+        attackerHits:{...state.offenseHits},
+        originalOffense:winner,
+        originalDefense:opponentTeam(winner),
+        originalAttackingGoal:state.attackingGoal,
+        originalDown:1,
+        allowPass:state.mode==='pass'
+      });
+      state.extraPointBigPlay=true;
+      addHistory(`${teamName(winner)} löst ein Big Play in der Fortsetzung aus.`, 'bigplay', opponentTeam(winner));
+      return;
+    }
+    addHistory('Die Fortsetzung erreicht die Endzone nicht.', 'play', winner);
+    const scoringTeam=state.extraPointScoringTeam||state.bigPlayOriginalOffense;
+    const originalGoal=state.extraPointOriginalAttackingGoal||state.attackingGoal;
+    state.extraPointContinuation=false;
+    state.extraPointWinner=null;
+    startKickoff(scoringTeam, opponentTeam(scoringTeam), originalGoal===11?6:11);
   }
 
   let coinSelection={winner:null,receiveChoice:null,goalChoice:null};
@@ -931,11 +1339,12 @@
     state.kickoffLastField=null;
     state.returnTeam=receiver;
     resetRound();
+    state.status='playing';
     state.phase='kickoff';
     state.mode='kickoff';
     setBallField(null,'none');
 
-    addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(loser)} greift die gegnerische Endzone über die ${loserGoal} an.`, 'coin', winner);
+    addHistory(`${teamName(winner)} gewinnt den Münzwurf und ${coinSelection.receiveChoice==='receive'?`empfängt den Opening-Kickoff`:`führt den ersten Kickoff aus`}. ${teamName(receiver)} greift die gegnerische Endzone über die ${receiverGoal} an.`, 'coin', winner);
     $('coinFlipPanel').hidden=true;
     coinSelection={receiveChoice:null,goalChoice:null};
     render();
@@ -1010,6 +1419,57 @@
     return `M ${outerStart.x} ${outerStart.y} A ${outerRadius} ${outerRadius} 0 0 1 ${outerEnd.x} ${outerEnd.y} L ${innerEnd.x} ${innerEnd.y} A ${innerRadius} ${innerRadius} 0 0 0 ${innerStart.x} ${innerStart.y} Z`;
   }
 
+  function getMarkerData() {
+    const data={orange:{},blue:{}};
+    const add=(team,field,count)=>{
+      if(!team||!count) return;
+      const key=field==='bull'?'bull':String(field);
+      data[team][key]=(data[team][key]||0)+count;
+    };
+    const offenseTeam=state.offenseTeam||state.activeTeam;
+    const defenseTeam=offenseTeam===TEAM.ORANGE?TEAM.BLUE:TEAM.ORANGE;
+    const phase=state.phase;
+
+    if (phase==='kickoff') {
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(offenseTeam,field,count));
+    } else if (phase==='kickoffReturn') {
+      const kickField=state.kickoffTarget;
+      if (kickField!=null) {
+        const count=Number((state.kickoffHits||{})[kickField==='bull'?'bull':String(kickField)]||0);
+        add(state.kickoffTeam||defenseTeam,kickField,count);
+      }
+      Object.entries(state.returnHits||{}).forEach(([field,count])=>add(state.returnTeam||offenseTeam,field,count));
+    } else if (phase==='kickoffSpecial') {
+      const field=state.losField;
+      if (field!=null) {
+        const count=Number((state.offenseHits||{})[field==='bull'?'bull':String(field)]||0);
+        add(state.kickoffTeam||defenseTeam,field,count);
+      }
+    } else if (phase==='bigplay') {
+      const target=state.bigPlayTarget;
+      if (target!=null) {
+        add(state.bigPlayAttacker,target,state.bigPlayMarkers);
+        add(state.bigPlayThrower,target,state.defenseMarkerCount);
+      }
+    } else if (phase==='fieldgoalDefense') {
+      const kicker=state.fieldGoalKicker;
+      const defense=opponentTeam(kicker);
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(kicker,field,count));
+      Object.entries(state.defenseHits||{}).forEach(([field,count])=>add(defense,field,count));
+    } else if (phase==='fieldgoal') {
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(offenseTeam,field,count));
+    } else if (phase==='patDefense'||phase==='2pcDefense') {
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(offenseTeam,field,count));
+      Object.entries(state.defenseHits||{}).forEach(([field,count])=>add(defenseTeam,field,count));
+    } else if (phase==='extraContinuation') {
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(offenseTeam,field,count));
+    } else if (phase==='pat'||phase==='2pc') {
+      Object.entries(state.offenseHits||{}).forEach(([field,count])=>add(offenseTeam,field,count));
+      Object.entries(state.defenseHits||{}).forEach(([field,count])=>add(defenseTeam,field,count));
+    }
+    return data;
+  }
+
   function buildDartboard() {
     const svg=$('dartboardSvg');
     if (!svg) return;
@@ -1029,23 +1489,7 @@
     svg.appendChild(defs);
 
     // Visualize markers for each team on the dartboard
-    const markerData = { orange: {}, blue: {} };
-    // Collect marker data from state.offenseHits for offense and defense
-    if (state.offenseHits) {
-      Object.entries(state.offenseHits).forEach(([field, count]) => {
-        if (!count) return;
-        markerData[state.offenseTeam||state.activeTeam][field] = count;
-      });
-    }
-    // Keep kickoff markers visible for the return offense until kickoff is fully done
-    if (state.kickoffHits) {
-      Object.entries(state.kickoffHits).forEach(([field, count]) => {
-        if (!count) return;
-        markerData[state.kickoffTeam||state.activeTeam][field] = (markerData[state.kickoffTeam||state.activeTeam][field] || 0) + count;
-      });
-    }
-    // Optionally: Add defense markers if tracked separately
-    // Example: markerData[TEAM.BLUE][field] = ...
+    const markerData=getMarkerData();
 
 
     const loser=state.coinWinner===TEAM.ORANGE?TEAM.BLUE:(state.coinWinner===TEAM.BLUE?TEAM.ORANGE:null);
